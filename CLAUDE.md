@@ -18,6 +18,13 @@ Actualmente es un scaffold nuevo de `create-next-app`: solo existen `app/layout.
 
 No hay ningún test runner configurado.
 
+
+## skills
+Usa siempre /frontend-design para diseñar la interfaz de usuario.
+
+
+
+
 ## Stack y convenciones
 
 - Next.js 16.4.5 (App Router, directorio `app/`), React 19.3, TypeScript en modo strict, Tailwind CSS v4 (`@import "tailwindcss"` en `app/globals.css`, tokens de tema mediante `@theme inline`).
