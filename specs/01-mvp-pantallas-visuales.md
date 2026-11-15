@@ -1,6 +1,6 @@
 # SPEC 01 — MVP visual: todas las pantallas del template en Next.js
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** ninguna
 > **Fecha:** 2026-11-10
 > **Objetivo:** Portar a Next.js (App Router, TypeScript, Tailwind v4) las cinco pantallas de `references/templates/` (biblioteca, detalle, reproductor, acceso y salón de la fama) como UI visual con datos mock, sin implementar ningún juego.
