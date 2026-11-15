@@ -1,6 +1,6 @@
 # SPEC 02 — Home page (landing) en `/` y biblioteca en `/biblioteca`
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-11-15
 > **Objetivo:** Implementar la landing de `references/templates/home-about/home.jsx` como página de inicio en `/` y mover la biblioteca a `/biblioteca`.
