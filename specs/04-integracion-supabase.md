@@ -1,6 +1,6 @@
 # SPEC 04 — Integración base de Supabase en Next.js
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-11-19
 > **Objetivo:** Conectar la aplicación de Next.js al proyecto remoto de Supabase con clientes tipados de servidor y navegador, y verificar la conexión con la ruta `GET /api/health/supabase`.
@@ -127,20 +127,20 @@ Antes del paso 1, leer en `node_modules/next/dist/docs/` las guías de Route Han
 
 ## Criterios de aceptación
 
-- [ ] `npm run lint`, `npx tsc --noEmit` y `npm run build` terminan sin errores.
-- [ ] `package.json` incluye `@supabase/supabase-js` y `@supabase/ssr` en `dependencies`.
-- [ ] `.env.template` documenta `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` sin valores reales.
-- [ ] `.env.local` sigue ignorado por git.
-- [ ] Existen `lib/supabase/env.ts`, `client.ts`, `server.ts` y `database.types.ts`.
-- [ ] Los dos clientes usan el genérico `Database` de `database.types.ts`.
-- [ ] `lib/supabase/server.ts` lee las cookies con `await cookies()` de `next/headers`.
-- [ ] Con credenciales válidas, `GET /api/health/supabase` responde 200 con `{ "ok": true, "latencyMs": <número> }`.
-- [ ] Sin `NEXT_PUBLIC_SUPABASE_URL` o sin `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, la ruta responde 503 con `{ "ok": false, "error": "config" }` y no lanza una excepción sin capturar.
-- [ ] Con una URL inalcanzable, la ruta responde 503 con `{ "ok": false, "error": "unreachable" }`.
-- [ ] La respuesta de la ruta lleva `Cache-Control: no-store`.
-- [ ] El código no contiene ninguna `service_role` key ni secret key.
-- [ ] No existen `proxy.ts`, `middleware.ts` ni la carpeta `supabase/`.
-- [ ] Ninguna pantalla existente cambia su comportamiento. `session-provider.tsx` y `auth-form.tsx` no se modifican.
+- [x] `npm run lint`, `npx tsc --noEmit` y `npm run build` terminan sin errores.
+- [x] `package.json` incluye `@supabase/supabase-js` y `@supabase/ssr` en `dependencies`.
+- [x] `.env.template` documenta `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` sin valores reales.
+- [x] `.env.local` sigue ignorado por git.
+- [x] Existen `lib/supabase/env.ts`, `client.ts`, `server.ts` y `database.types.ts`.
+- [x] Los dos clientes usan el genérico `Database` de `database.types.ts`.
+- [x] `lib/supabase/server.ts` lee las cookies con `await cookies()` de `next/headers`.
+- [x] Con credenciales válidas, `GET /api/health/supabase` responde 200 con `{ "ok": true, "latencyMs": <número> }`.
+- [x] Sin `NEXT_PUBLIC_SUPABASE_URL` o sin `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, la ruta responde 503 con `{ "ok": false, "error": "config" }` y no lanza una excepción sin capturar.
+- [x] Con una URL inalcanzable, la ruta responde 503 con `{ "ok": false, "error": "unreachable" }`.
+- [x] La respuesta de la ruta lleva `Cache-Control: no-store`.
+- [x] El código no contiene ninguna `service_role` key ni secret key.
+- [x] No existen `proxy.ts`, `middleware.ts` ni la carpeta `supabase/`.
+- [x] Ninguna pantalla existente cambia su comportamiento. `session-provider.tsx` y `auth-form.tsx` no se modifican.
 
 ---
 
