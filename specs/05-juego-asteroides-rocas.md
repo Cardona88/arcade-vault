@@ -1,6 +1,6 @@
 # SPEC 05 — Juego real de asteroides en `/juegos/rocas/jugar`
 
-> **Estado:** Borrador
+> **Estado:** Aprobado
 > **Depende de:** SPEC 01, SPEC 02
 > **Fecha:** 2026-11-19
 > **Objetivo:** Portar a TypeScript el juego de `references/started-games/02-asteroids/` y montarlo en el reproductor de ROCAS, conectado al HUD, a la pausa y al modal de puntuación existentes.
