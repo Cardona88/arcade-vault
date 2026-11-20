@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Game } from "@/lib/data";
 import { useSession } from "@/components/session-provider";
+import {
+  AsteroidsCanvas,
+  type AsteroidsCanvasHandle,
+} from "@/components/games/asteroids-canvas";
+import type { AsteroidsStats } from "@/lib/games/asteroids/engine";
 
 const fmt = (n: number) => n.toLocaleString("es-ES");
 
@@ -15,28 +20,62 @@ export function GamePlayer({ game }: { game: Game }) {
   const [over, setOver] = useState(false);
   const [nameInput, setNameInput] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // Solo con motor real: nivel y triple disparo que emite el motor.
+  const [engineLevel, setEngineLevel] = useState(1);
+  const [tripleShot, setTripleShot] = useState(0);
+  const engineRef = useRef<AsteroidsCanvasHandle>(null);
+
+  const hasEngine = game.engine === "asteroids";
 
   // Nombre editable en el modal; mientras no se edite, sigue a la sesión.
   const name = nameInput ?? user?.name ?? "INVITADO";
-  // Nivel derivado de la puntuación (sube cada 2.500 puntos).
-  const level = 1 + Math.floor(score / 2500);
+  // Motor real: nivel del motor. Arena simulada: derivado de la puntuación
+  // (sube cada 2.500 puntos).
+  const level = hasEngine ? engineLevel : 1 + Math.floor(score / 2500);
 
   useEffect(() => {
-    if (over || paused) return;
+    if (hasEngine || over || paused) return;
     // El azar vive solo dentro del intervalo, nunca en el render.
     const t = setInterval(
       () => setScore((s) => s + Math.floor(10 + Math.random() * 90)),
       220,
     );
     return () => clearInterval(t);
-  }, [over, paused]);
+  }, [hasEngine, over, paused]);
+
+  const onStats = (stats: AsteroidsStats) => {
+    setScore(stats.score);
+    setLives(stats.lives);
+    setEngineLevel(stats.level);
+    setTripleShot(stats.tripleShot);
+  };
+
+  const onGameOver = (finalScore: number) => {
+    setScore(finalScore);
+    setPaused(false);
+    setOver(true);
+  };
+
+  // P / Escape desde el motor. Con el modal abierto no hay nada que pausar.
+  const onPauseRequest = () => {
+    if (!over) setPaused((p) => !p);
+  };
+
+  const finish = () => {
+    // El motor llama a onGameOver con la puntuación real.
+    if (hasEngine) engineRef.current?.end();
+    else setOver(true);
+  };
 
   const restart = () => {
     setScore(0);
     setLives(3);
+    setEngineLevel(1);
+    setTripleShot(0);
     setPaused(false);
     setOver(false);
     setSaved(false);
+    engineRef.current?.reset();
   };
 
   return (
@@ -61,16 +100,33 @@ export function GamePlayer({ game }: { game: Game }) {
             <div className="l">Nivel</div>
             <div className="v">{String(level).padStart(2, "0")}</div>
           </div>
+          {hasEngine && tripleShot > 0 && (
+            <div className="hud-stat triple">
+              <div className="l">Disparo</div>
+              <div className="v">3x {tripleShot.toFixed(1)}s</div>
+            </div>
+          )}
         </div>
         <div className="hud-actions">
           <button
             type="button"
             className="btn yellow"
-            onClick={() => setPaused((p) => !p)}
+            onClick={(e) => {
+              setPaused((p) => !p);
+              // Sin foco, Espacio no vuelve a activar el botón mientras se juega.
+              e.currentTarget.blur();
+            }}
           >
             {paused ? "REANUDAR" : "PAUSA"}
           </button>
-          <button type="button" className="btn magenta" onClick={() => setOver(true)}>
+          <button
+            type="button"
+            className="btn magenta"
+            onClick={(e) => {
+              finish();
+              e.currentTarget.blur();
+            }}
+          >
             FIN
           </button>
           <Link href={`/juegos/${game.id}`} className="btn ghost">
@@ -81,13 +137,23 @@ export function GamePlayer({ game }: { game: Game }) {
 
       <div className="crt">
         <div className="crt-screen">
-          <div className="game-arena">
-            <div className="grid-floor"></div>
-            <div className="enemy e1"></div>
-            <div className="enemy e2"></div>
-            <div className="enemy e3"></div>
-            <div className="player-ship"></div>
-          </div>
+          {hasEngine ? (
+            <AsteroidsCanvas
+              ref={engineRef}
+              paused={paused}
+              onStats={onStats}
+              onGameOver={onGameOver}
+              onPauseRequest={onPauseRequest}
+            />
+          ) : (
+            <div className="game-arena">
+              <div className="grid-floor"></div>
+              <div className="enemy e1"></div>
+              <div className="enemy e2"></div>
+              <div className="enemy e3"></div>
+              <div className="player-ship"></div>
+            </div>
+          )}
           {paused && (
             <div
               className="crt-content"
