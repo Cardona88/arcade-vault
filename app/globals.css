@@ -678,6 +678,17 @@ body { position: relative; z-index: 2; display: flex; flex-direction: column; mi
   background: var(--green); box-shadow: 0 0 6px var(--green);
 }
 
+/* real in-screen game: resolución interna fija 800×600, escalada al CRT */
+.game-canvas {
+  position: absolute; inset: 0;
+  display: block;
+  width: 100%; height: 100%;
+  background: #000;
+}
+
+/* indicador de triple disparo en el HUD */
+.hud-stat.triple .v { color: var(--green); text-shadow: 0 0 6px rgba(0,255,136,0.5); font-variant-numeric: tabular-nums; }
+
 /* fake in-screen game */
 .game-arena {
   position: absolute; inset: 0;
