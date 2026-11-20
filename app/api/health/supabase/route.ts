@@ -2,6 +2,7 @@
 // Respuesta pública: solo devuelve ok, latencia y un código de error genérico.
 // El detalle de cualquier fallo va únicamente al log del servidor.
 
+import { connection } from "next/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,6 +17,10 @@ function respond(body: HealthResponse, status: number) {
 }
 
 export async function GET() {
+  // cacheComponents está activo: sin esto el build intentaría prerenderizar
+  // la ruta. La comprobación solo tiene sentido en tiempo de petición.
+  await connection();
+
   let url: string;
   let publishableKey: string;
 
