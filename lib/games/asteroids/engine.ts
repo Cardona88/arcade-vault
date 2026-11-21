@@ -2,8 +2,8 @@
 // references/started-games/02-asteroids/game.js.
 //
 // Todo el estado vive dentro de la instancia que devuelve createAsteroidsGame().
-// El motor no dibuja HUD ni overlay de GAME OVER: comunica su estado al
-// reproductor React mediante callbacks.
+// El motor dibuja su propio HUD en el canvas y además comunica su estado al
+// reproductor React mediante callbacks. No dibuja overlay de GAME OVER.
 
 import {
   ASTEROID_PARTICLES_PER_SIZE,
@@ -378,6 +378,47 @@ export function createAsteroidsGame(
     ctx.restore();
   };
 
+  // ── HUD del canvas (portado de game.js) ─────────────────────────────────
+  // Convive con el HUD React: el motor lo dibuja y además notifica onStats.
+  const drawLifeIcon = (x: number, y: number) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-Math.PI / 2);
+    ctx.strokeStyle = COLORS.ship;
+    ctx.lineWidth = 1.2;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(9, 0);
+    ctx.lineTo(-6, -5);
+    ctx.lineTo(-3, 0);
+    ctx.lineTo(-6, 5);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  const drawHUD = () => {
+    ctx.save();
+    ctx.font = `12px ${pixelFont}`;
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = COLORS.particle;
+
+    ctx.textAlign = "left";
+    ctx.fillText(`SCORE  ${score}`, 14, 26);
+
+    ctx.textAlign = "center";
+    ctx.fillText(`NIVEL ${level}`, W / 2, 26);
+
+    for (let i = 0; i < lives; i++) drawLifeIcon(W - 16 - i * 22, 18);
+
+    if (ship.tripleShot > 0) {
+      ctx.textAlign = "left";
+      ctx.fillStyle = COLORS.powerUp;
+      ctx.fillText(`3x  ${ship.tripleShot.toFixed(1)}s`, 14, 46);
+    }
+    ctx.restore();
+  };
+
   const draw = () => {
     ctx.fillStyle = COLORS.background;
     ctx.fillRect(0, 0, W, H);
@@ -393,6 +434,8 @@ export function createAsteroidsGame(
     powerUps.forEach((p) => p.draw(ctx));
     bullets.forEach((b) => b.draw(ctx));
     ship.draw(ctx);
+
+    drawHUD();
   };
 
   // ── Loop ──────────────────────────────────────────────────────────────────
