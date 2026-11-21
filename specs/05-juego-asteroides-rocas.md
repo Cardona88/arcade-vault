@@ -28,7 +28,7 @@ El patrón que se define aquí (motor en `lib/games/<juego>/` + componente clien
 - Componente cliente `components/games/asteroids-canvas.tsx` que monta el motor con `useEffect` y lo destruye al desmontar.
 - `components/game-player.tsx` usa el motor real cuando `game.engine === "asteroids"`. El resto de juegos sigue con la arena simulada actual.
 - HUD React con puntuación, vidas y nivel reales del motor. Indicador `3x {segundos}s` en el HUD mientras el triple disparo está activo.
-- Se elimina el HUD dibujado en canvas (`SCORE`, `NIVEL`, iconos de vida, `3x`) y el overlay `GAME OVER` del canvas.
+- Se mantiene el HUD dibujado en canvas (`SCORE`, `NIVEL`, iconos de vida, `3x`) y el motor además notifica sus valores a React con `onStats`. Conviven los dos HUD. Se elimina solo el overlay `GAME OVER` del canvas.
 - Botón PAUSA, `P` y `Escape` pausan el motor y muestran el overlay "EN PAUSA" existente.
 - FIN o perder las 3 vidas terminan la partida y abren el modal existente "FIN DEL JUEGO" con la puntuación real. GUARDAR PUNTUACIÓN usa `saveScore` (localStorage) como hoy.
 - JUGAR DE NUEVO reinicia el motor: puntuación 0, 3 vidas, nivel 1 y vuelta a la pantalla de inicio.
@@ -159,7 +159,7 @@ Convenciones:
 Antes del paso 1, leer en `node_modules/next/dist/docs/` la guía de Client Components y la de `ref` como prop en React 19 (ver `CLAUDE.md`). Aplicar el skill `/frontend-design` en la revisión visual del canvas y del HUD.
 
 1. Crear `lib/games/asteroids/constants.ts` y `entities.ts` con las clases portadas y tipadas, cada una con `update(dt)` y `draw(ctx)`. Verificación: `npx tsc --noEmit` y `npm run lint` pasan.
-2. Crear `lib/games/asteroids/engine.ts` con `createAsteroidsGame`: loop, fases, input, colisiones, niveles, power-up, pantalla de inicio y callbacks. Sin HUD ni overlay `GAME OVER` en canvas. Verificación: `npx tsc --noEmit` pasa.
+2. Crear `lib/games/asteroids/engine.ts` con `createAsteroidsGame`: loop, fases, input, colisiones, niveles, power-up, pantalla de inicio, HUD del canvas y callbacks. Sin overlay `GAME OVER` en canvas. Verificación: `npx tsc --noEmit` pasa.
 3. Añadir `GameEngine` y `engine?` a `lib/data.ts`, poner `engine: "asteroids"` en `rocas` y corregir su texto largo. Verificación: `npm run build` pasa y `/juegos/rocas` sigue mostrando la ficha.
 4. Crear `components/games/asteroids-canvas.tsx` y el estilo `.game-canvas` en `globals.css`. Integrar en `game-player.tsx`: rama por `game.engine`, HUD con stats reales e indicador 3x, PAUSA/`P`/`Escape`, FIN, modal y JUGAR DE NUEVO con `reset()`. Verificación: `/juegos/rocas/jugar` muestra la pantalla de inicio, Espacio empieza, el HUD cambia al destruir asteroides y perder vidas.
 5. Revisión final: `npm run lint`, `npx tsc --noEmit` y `npm run build` sin errores. Jugar una partida completa en `npm run dev` y recorrer los criterios. Abrir `/juegos/caida/jugar` y confirmar que la arena simulada no cambia.
@@ -177,7 +177,7 @@ Antes del paso 1, leer en `node_modules/next/dist/docs/` la guía de Client Comp
 - [ ] Al chocar, la nave explota, el HUD pierde un ♥ y la nave reaparece al centro a los 2 s parpadeando 3 s sin poder morir.
 - [ ] Limpiar todos los asteroides sube el nivel del HUD en 1 y genera 3 + nivel asteroides grandes.
 - [ ] Recoger el power-up verde muestra `3x` con la cuenta atrás en el HUD y dispara tres balas durante 5 s.
-- [ ] El canvas no dibuja `SCORE`, `NIVEL`, iconos de vida, `3x` ni `GAME OVER`.
+- [ ] Durante la partida el canvas dibuja `SCORE`, `NIVEL`, iconos de vida y `3x` con los mismos valores que el HUD React. El canvas no dibuja `GAME OVER`.
 - [ ] Nave cian, asteroides magenta, balas amarillas y power-up verde.
 - [ ] PAUSA, `P` y `Escape` congelan el juego y muestran "EN PAUSA". Repetir la acción lo reanuda sin salto de posición.
 - [ ] Perder las 3 vidas abre el modal "FIN DEL JUEGO" una sola vez con la puntuación real.
@@ -200,7 +200,8 @@ Antes del paso 1, leer en `node_modules/next/dist/docs/` la guía de Client Comp
 - **No:** iframe con los archivos originales en `public/`. Sin comunicación limpia con el HUD ni con el modal.
 - **No:** copiar `game.js` casi intacto. Mantiene globals y listeners que se duplican en cada montaje.
 - **Sí:** integración completa con el reproductor. Un solo HUD, una sola pausa y un solo modal para todos los juegos.
-- **No:** HUD doble en canvas y en React. Información repetida.
+- **Sí:** HUD doble en canvas y en React. El juego conserva su propio HUD y notifica a React. Decisión del usuario (corrige la versión inicial, que quitaba el HUD del canvas).
+- **No:** overlay `GAME OVER` en canvas. El modal "FIN DEL JUEGO" es el único aviso de fin de partida.
 - **Sí:** campo `engine` en `Game`. Los próximos juegos reales (`03-tetris`, `04-arkanoid`) solo añaden un valor.
 - **No:** comparar `game.id === "rocas"` en el reproductor. Acopla el componente a un id concreto.
 - **Sí:** pantalla "PULSA ESPACIO" antes de empezar. Evita perder una vida antes de tener las manos en el teclado.
