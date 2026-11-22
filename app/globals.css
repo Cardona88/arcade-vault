@@ -948,6 +948,35 @@ body { position: relative; z-index: 2; display: flex; flex-direction: column; mi
   color: var(--yellow); letter-spacing: 0.16em; background: rgba(245,255,0,0.04);
   border-bottom: 1px solid var(--line-2);
 }
+/* Estados del ranking: cargando, vacío y error. */
+.lb-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 48px 20px;
+  border: 1px dashed var(--line);
+  background: var(--bg-2);
+  text-align: center;
+}
+.lb-state.compact { border: 0; background: transparent; padding: 32px 16px; }
+.lb-state-title {
+  font-family: var(--pixel);
+  font-size: 11px;
+  line-height: 1.8;
+  letter-spacing: 0.14em;
+  color: var(--ink-dim);
+}
+.lb-state.empty .lb-state-title { color: var(--yellow); text-shadow: 0 0 8px rgba(245,255,0,0.45); }
+.lb-state.error { border-color: var(--magenta); }
+.lb-state.error .lb-state-title { color: var(--magenta); text-shadow: 0 0 8px rgba(255,0,110,0.5); }
+.lb-state.loading .lb-state-title { animation: lb-blink 1s steps(1) infinite; }
+@keyframes lb-blink { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .lb-state.loading .lb-state-title { animation: none; }
+}
+a.chip { text-decoration: none; display: inline-block; }
+
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
