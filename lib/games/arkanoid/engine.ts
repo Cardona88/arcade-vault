@@ -13,6 +13,7 @@ import {
   BASE_BALL_VY,
   COLORS,
   EXPLOSION_DURATION,
+  EXPLOSION_FRAME_COUNT,
   H,
   MAX_DT,
   MAX_SCORE,
@@ -29,9 +30,21 @@ import {
 import { buildBlocks, collideAABB } from "./entities";
 import type { Ball, Block, Explosion, Rect } from "./entities";
 import { LEVELS } from "./levels";
+import { EXPLOSION_FRAMES, SPRITES } from "./sprites";
+import type { SpriteRect } from "./sprites";
 import type { EngineCallbacks, EngineInstance } from "../types";
 
 export type ArkanoidPhase = "loading" | "ready" | "playing" | "gameover";
+
+const FALLBACK_PIXEL_FONT = "monospace";
+
+// Disposición del HUD y de la pantalla de inicio en el canvas.
+const HUD_MARGIN = 14;
+const HUD_Y = 12;
+const LIFE_ICON = 16;
+const LIFE_GAP = 6;
+const TITLE_GLOW = 20;
+const CTA_GLOW = 10;
 
 const PAUSE_KEYS = new Set(["KeyP", "Escape"]);
 const MOVE_KEYS = new Set(["ArrowLeft", "ArrowRight"]);
@@ -52,6 +65,10 @@ export function createArkanoidGame(
 
   canvas.width = W;
   canvas.height = H;
+
+  // Fuente pixel del vault (Press Start 2P vía next/font).
+  const pixelFont =
+    getComputedStyle(canvas).getPropertyValue("--pixel").trim() || FALLBACK_PIXEL_FONT;
 
   // ── Assets (por instancia) ────────────────────────────────────────────────
   const sheet = new Image();
@@ -262,9 +279,147 @@ export function createArkanoidGame(
   };
 
   // ── Draw ──────────────────────────────────────────────────────────────────
+  // El spritesheet se dibuja directamente desde el HTMLImageElement.
+  const drawSprite = (sp: SpriteRect, x: number, y: number, w: number, h: number) => {
+    if (!sheetLoaded) return;
+    ctx.drawImage(sheet, sp.sx, sp.sy, sp.sw, sp.sh, x, y, w, h);
+  };
+
+  const drawScene = () => {
+    for (const block of blocks) {
+      if (block.alive) drawSprite(SPRITES.blocks[block.color], block.x, block.y, block.w, block.h);
+    }
+    for (const exp of explosions) {
+      const frame = Math.min(
+        Math.floor((exp.elapsed / EXPLOSION_DURATION) * EXPLOSION_FRAME_COUNT),
+        EXPLOSION_FRAME_COUNT - 1,
+      );
+      drawSprite(EXPLOSION_FRAMES[exp.color][frame], exp.x, exp.y, exp.w, exp.h);
+    }
+    drawSprite(SPRITES.paddle, paddle.x, paddle.y, paddle.w, paddle.h);
+    drawSprite(SPRITES.ball, ball.x, ball.y, ball.w, ball.h);
+  };
+
+  // HUD del canvas (portado de game.js). Convive con el HUD React.
+  const drawHUD = () => {
+    ctx.save();
+    ctx.font = `12px ${pixelFont}`;
+    ctx.textBaseline = "top";
+    ctx.fillStyle = COLORS.hudText;
+
+    ctx.textAlign = "left";
+    ctx.fillText(`PUNTOS ${score}`, HUD_MARGIN, HUD_Y + 2);
+
+    ctx.textAlign = "center";
+    ctx.fillText(`NIVEL ${String(level).padStart(2, "0")}`, W / 2, HUD_Y + 2);
+
+    for (let i = 0; i < lives; i++) {
+      const x = W - HUD_MARGIN - (lives - i) * (LIFE_ICON + LIFE_GAP) + LIFE_GAP;
+      drawSprite(SPRITES.ball, x, HUD_Y, LIFE_ICON, LIFE_ICON);
+    }
+    ctx.restore();
+  };
+
+  const keyWidth = (label: string): number => {
+    ctx.font = `10px ${pixelFont}`;
+    return Math.max(30, ctx.measureText(label).width + 18);
+  };
+
+  const drawKey = (label: string, x: number, y: number): number => {
+    const w = keyWidth(label);
+    ctx.strokeStyle = COLORS.title;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y - 13, w, 26);
+    ctx.fillStyle = COLORS.title;
+    ctx.textAlign = "center";
+    ctx.fillText(label, x + w / 2, y + 1);
+    return w;
+  };
+
+  const drawControl = (labels: string[], action: string, y: number) => {
+    // Teclas alineadas a la derecha del eje central, acción a la izquierda.
+    const gap = 8;
+    const total = labels.reduce((s, l) => s + keyWidth(l), 0) + (labels.length - 1) * gap;
+    let x = W / 2 - 16 - total;
+    for (const l of labels) x += drawKey(l, x, y) + gap;
+
+    ctx.fillStyle = COLORS.controls;
+    ctx.textAlign = "left";
+    ctx.font = `10px ${pixelFont}`;
+    ctx.fillText(action, W / 2 + 16, y + 1);
+  };
+
+  const drawStartScreen = () => {
+    ctx.fillStyle = COLORS.veil;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+
+    ctx.font = `44px ${pixelFont}`;
+    ctx.fillStyle = COLORS.title;
+    ctx.shadowColor = COLORS.title;
+    ctx.shadowBlur = TITLE_GLOW;
+    ctx.fillText("BLOQUE BUSTER", W / 2, 170);
+    ctx.shadowBlur = 0;
+
+    ctx.font = `10px ${pixelFont}`;
+    ctx.fillStyle = COLORS.controls;
+    ctx.fillText("ROMPE LOS 5 MUROS SIN PERDER LA PELOTA", W / 2, 218);
+
+    drawControl(["RATÓN"], "MOVER PALETA", 285);
+    drawControl(["←", "→"], "MOVER PALETA", 327);
+    drawControl(["P", "ESC"], "PAUSA", 369);
+
+    // Llamada a la acción: único elemento con parpadeo.
+    if (Math.floor(performance.now() / 500) % 2 === 0) {
+      ctx.font = `14px ${pixelFont}`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = COLORS.cta;
+      ctx.shadowColor = COLORS.cta;
+      ctx.shadowBlur = CTA_GLOW;
+      ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 460);
+    }
+    ctx.restore();
+  };
+
+  const drawLoadingScreen = () => {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    if (sheetError) {
+      ctx.font = `14px ${pixelFont}`;
+      ctx.fillStyle = COLORS.cta;
+      ctx.fillText("ERROR AL CARGAR SPRITES", W / 2, H / 2 - 14);
+      ctx.font = `10px ${pixelFont}`;
+      ctx.fillStyle = COLORS.controls;
+      ctx.fillText("RECARGA LA PÁGINA PARA REINTENTAR", W / 2, H / 2 + 18);
+    } else {
+      ctx.font = `14px ${pixelFont}`;
+      ctx.fillStyle = COLORS.controls;
+      ctx.fillText("CARGANDO…", W / 2, H / 2);
+    }
+    ctx.restore();
+  };
+
   const draw = () => {
     ctx.fillStyle = COLORS.background;
     ctx.fillRect(0, 0, W, H);
+
+    if (phase === "loading") {
+      drawLoadingScreen();
+      return;
+    }
+
+    drawScene();
+
+    if (phase === "ready") {
+      drawStartScreen();
+      return;
+    }
+
+    drawHUD();
   };
 
   // ── Loop ──────────────────────────────────────────────────────────────────
