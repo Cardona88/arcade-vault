@@ -6,6 +6,7 @@
 
 import {
   ASSETS,
+  CELL,
   COLORS,
   FRUITS_PER_LEVEL,
   H,
@@ -21,10 +22,18 @@ import {
 } from "./constants";
 import { hitsBody, isOutside, isValidTurn, nextHead, randomFreeCell, sameCell } from "./entities";
 import type { Cell, Direction, Fruit } from "./entities";
-import { FRUIT_NAMES } from "./sprites";
+import { FRUIT_NAMES, FRUIT_SPRITES } from "./sprites";
 import type { EngineCallbacks, EngineInstance } from "../types";
 
 export type SnakePhase = "loading" | "ready" | "playing" | "gameover";
+
+const FALLBACK_PIXEL_FONT = "monospace";
+
+// Aspecto de la serpiente y de la pantalla de inicio.
+const SEGMENT_INSET = 2; // px de hueco entre segmentos
+const SNAKE_GLOW = 8;
+const TITLE_GLOW = 20;
+const CTA_GLOW = 10;
 
 const PAUSE_KEYS = new Set(["p", "escape"]);
 const TURN_KEYS: Record<string, Direction> = {
@@ -52,6 +61,10 @@ export function createSnakeGame(
 
   canvas.width = W;
   canvas.height = H;
+
+  // Fuente pixel del vault (Press Start 2P vía next/font).
+  const pixelFont =
+    getComputedStyle(canvas).getPropertyValue("--pixel").trim() || FALLBACK_PIXEL_FONT;
 
   // ── Assets (por instancia) ────────────────────────────────────────────────
   const fruitsImg = new Image();
@@ -198,9 +211,180 @@ export function createSnakeGame(
   };
 
   // ── Draw ──────────────────────────────────────────────────────────────────
+  const drawGrid = () => {
+    ctx.save();
+    ctx.globalAlpha = COLORS.gridAlpha;
+    ctx.strokeStyle = COLORS.grid;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = CELL; x < W; x += CELL) {
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, H);
+    }
+    for (let y = CELL; y < H; y += CELL) {
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(W, y + 0.5);
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  const drawFruit = () => {
+    if (!fruit || !imgLoaded) return;
+    const sp = FRUIT_SPRITES[fruit.sprite];
+    // Ajustado a la celda sin deformar, centrado.
+    const scale = Math.min(CELL / sp.sw, CELL / sp.sh);
+    const dw = sp.sw * scale;
+    const dh = sp.sh * scale;
+    const dx = fruit.col * CELL + (CELL - dw) / 2;
+    const dy = fruit.row * CELL + (CELL - dh) / 2;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(fruitsImg, sp.sx, sp.sy, sp.sw, sp.sh, dx, dy, dw, dh);
+    ctx.restore();
+  };
+
+  const drawSnake = () => {
+    ctx.save();
+    // Del final a la cabeza, para que la cabeza quede encima.
+    for (let i = snake.length - 1; i >= 0; i--) {
+      const c = snake[i];
+      const isHead = i === 0;
+      const color = isHead ? COLORS.head : COLORS.body;
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = isHead ? SNAKE_GLOW * 1.6 : SNAKE_GLOW;
+      ctx.fillRect(
+        c.col * CELL + SEGMENT_INSET,
+        c.row * CELL + SEGMENT_INSET,
+        CELL - SEGMENT_INSET * 2,
+        CELL - SEGMENT_INSET * 2,
+      );
+    }
+    ctx.shadowBlur = 0;
+
+    // Ojos de la cabeza, orientados según la dirección.
+    const head = snake[0];
+    if (head) {
+      const cx = head.col * CELL + CELL / 2;
+      const cy = head.row * CELL + CELL / 2;
+      const fwd = 4;
+      const side = 5;
+      const [fx, fy] =
+        direction === "up"
+          ? [0, -1]
+          : direction === "down"
+            ? [0, 1]
+            : direction === "left"
+              ? [-1, 0]
+              : [1, 0];
+      ctx.fillStyle = COLORS.background;
+      for (const s of [-1, 1]) {
+        const ex = cx + fx * fwd + -fy * side * s;
+        const ey = cy + fy * fwd + fx * side * s;
+        ctx.fillRect(Math.round(ex - 2), Math.round(ey - 2), 4, 4);
+      }
+    }
+    ctx.restore();
+  };
+
+  const keyWidth = (label: string): number => {
+    ctx.font = `10px ${pixelFont}`;
+    return Math.max(30, ctx.measureText(label).width + 18);
+  };
+
+  const drawKey = (label: string, x: number, y: number): number => {
+    const w = keyWidth(label);
+    ctx.strokeStyle = COLORS.title;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y - 13, w, 26);
+    ctx.fillStyle = COLORS.title;
+    ctx.textAlign = "center";
+    ctx.fillText(label, x + w / 2, y + 1);
+    return w;
+  };
+
+  const drawControl = (labels: string[], action: string, y: number) => {
+    // Teclas alineadas a la derecha del eje central, acción a la izquierda.
+    const gap = 8;
+    const total = labels.reduce((s, l) => s + keyWidth(l), 0) + (labels.length - 1) * gap;
+    let x = W / 2 - 16 - total;
+    for (const l of labels) x += drawKey(l, x, y) + gap;
+
+    ctx.fillStyle = COLORS.controls;
+    ctx.textAlign = "left";
+    ctx.font = `10px ${pixelFont}`;
+    ctx.fillText(action, W / 2 + 16, y + 1);
+  };
+
+  const drawStartScreen = () => {
+    ctx.fillStyle = COLORS.veil;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+
+    ctx.font = `44px ${pixelFont}`;
+    ctx.fillStyle = COLORS.title;
+    ctx.shadowColor = COLORS.title;
+    ctx.shadowBlur = TITLE_GLOW;
+    ctx.fillText("SERPENTINA", W / 2, 170);
+    ctx.shadowBlur = 0;
+
+    ctx.font = `10px ${pixelFont}`;
+    ctx.fillStyle = COLORS.controls;
+    ctx.fillText("COME FRUTAS, CRECE Y NO TE MUERDAS", W / 2, 214);
+
+    drawControl(["←", "↑", "→", "↓"], "GIRAR", 388);
+    drawControl(["W", "A", "S", "D"], "GIRAR", 428);
+    drawControl(["P", "ESC"], "PAUSA", 468);
+
+    // Llamada a la acción: único elemento con parpadeo.
+    if (Math.floor(performance.now() / 500) % 2 === 0) {
+      ctx.font = `14px ${pixelFont}`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = COLORS.cta;
+      ctx.shadowColor = COLORS.cta;
+      ctx.shadowBlur = CTA_GLOW;
+      ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 524);
+    }
+    ctx.restore();
+  };
+
+  const drawLoadingScreen = () => {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    if (imgError) {
+      ctx.font = `14px ${pixelFont}`;
+      ctx.fillStyle = COLORS.cta;
+      ctx.fillText("ERROR AL CARGAR SPRITES", W / 2, H / 2 - 14);
+      ctx.font = `10px ${pixelFont}`;
+      ctx.fillStyle = COLORS.controls;
+      ctx.fillText("RECARGA LA PÁGINA PARA REINTENTAR", W / 2, H / 2 + 18);
+    } else {
+      ctx.font = `14px ${pixelFont}`;
+      ctx.fillStyle = COLORS.text;
+      ctx.fillText("CARGANDO…", W / 2, H / 2);
+    }
+    ctx.restore();
+  };
+
   const draw = () => {
     ctx.fillStyle = COLORS.background;
     ctx.fillRect(0, 0, W, H);
+
+    if (phase === "loading") {
+      drawLoadingScreen();
+      return;
+    }
+
+    drawGrid();
+    drawFruit();
+    drawSnake();
+
+    if (phase === "ready") drawStartScreen();
   };
 
   // ── Loop ──────────────────────────────────────────────────────────────────
