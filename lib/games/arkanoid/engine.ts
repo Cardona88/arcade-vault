@@ -361,16 +361,16 @@ export function createArkanoidGame(
     ctx.fillStyle = COLORS.title;
     ctx.shadowColor = COLORS.title;
     ctx.shadowBlur = TITLE_GLOW;
-    ctx.fillText("BLOQUE BUSTER", W / 2, 170);
+    ctx.fillText("BLOQUE BUSTER", W / 2, 290);
     ctx.shadowBlur = 0;
 
     ctx.font = `10px ${pixelFont}`;
     ctx.fillStyle = COLORS.controls;
-    ctx.fillText("ROMPE LOS 5 MUROS SIN PERDER LA PELOTA", W / 2, 218);
+    ctx.fillText("ROMPE LOS 5 MUROS SIN PERDER LA PELOTA", W / 2, 334);
 
-    drawControl(["RATÓN"], "MOVER PALETA", 285);
-    drawControl(["←", "→"], "MOVER PALETA", 327);
-    drawControl(["P", "ESC"], "PAUSA", 369);
+    drawControl(["RATÓN"], "MOVER PALETA", 388);
+    drawControl(["←", "→"], "MOVER PALETA", 428);
+    drawControl(["P", "ESC"], "PAUSA", 468);
 
     // Llamada a la acción: único elemento con parpadeo.
     if (Math.floor(performance.now() / 500) % 2 === 0) {
@@ -379,7 +379,7 @@ export function createArkanoidGame(
       ctx.fillStyle = COLORS.cta;
       ctx.shadowColor = COLORS.cta;
       ctx.shadowBlur = CTA_GLOW;
-      ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 460);
+      ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 524);
     }
     ctx.restore();
   };
