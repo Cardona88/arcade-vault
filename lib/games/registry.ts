@@ -4,6 +4,7 @@
 import type { GameEngine } from "@/lib/data";
 import { createArkanoidGame } from "./arkanoid/engine";
 import { createAsteroidsGame } from "./asteroids/engine";
+import { createSnakeGame } from "./snake/engine";
 import { createTetrisGame } from "./tetris/engine";
 import type { EngineDefinition } from "./types";
 
@@ -28,5 +29,11 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     height: 600,
     label: "Juego BLOQUE BUSTER",
     hasLives: true,
+  },  snake: {
+    create: createSnakeGame,
+    width: 800,
+    height: 600,
+    label: "Juego SERPENTINA",
+    hasLives: false,
   },
 };
