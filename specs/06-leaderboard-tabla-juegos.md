@@ -1,6 +1,6 @@
 # SPEC 06 — Leaderboard real y tabla de juegos en Supabase
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 04, SPEC 05
 > **Fecha:** 2026-11-21
 > **Objetivo:** Crear las tablas `games` y `scores` en Supabase para guardar las puntuaciones del modal "FIN DEL JUEGO" con una Server Action y mostrar el top 10 real por juego en `/salon` y en la ficha `/juegos/[id]`.
