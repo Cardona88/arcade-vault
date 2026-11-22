@@ -92,6 +92,8 @@ export const GHOST_ALPHA = 0.2;
 export const BLOCK_HIGHLIGHT = "rgba(255,255,255,0.12)";
 export const BLOCK_HIGHLIGHT_H = 4;
 export const GRID_LINE_WIDTH = 0.5;
+/** Desenfoque del brillo neón del título y el CTA. */
+export const GLOW_BLUR = 10;
 /** Lado de la vista de la siguiente pieza, en celdas. */
 export const NEXT_GRID = 4;
 
