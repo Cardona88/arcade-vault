@@ -25,28 +25,9 @@ import {
   W,
 } from "./constants";
 import { Asteroid, Bullet, Particle, PowerUp, Ship, dist, rand } from "./entities";
+import type { EngineCallbacks, EngineInstance, EngineStats } from "../types";
 
 export type AsteroidsPhase = "ready" | "playing" | "dead" | "gameover";
-
-export interface AsteroidsStats {
-  score: number;
-  lives: number; // 0..3
-  level: number; // empieza en 1
-  tripleShot: number; // segundos restantes con 1 decimal; 0 = inactivo
-}
-
-export interface AsteroidsCallbacks {
-  onStats: (stats: AsteroidsStats) => void; // solo cuando algún valor cambia
-  onGameOver: (finalScore: number) => void; // una vez por partida
-  onPauseRequest: () => void; // al pulsar P o Escape
-}
-
-export interface AsteroidsGame {
-  setPaused: (paused: boolean) => void;
-  end: () => void; // fuerza gameover y llama onGameOver
-  reset: () => void; // vuelve a "ready" con score 0, 3 vidas, nivel 1
-  destroy: () => void; // cancela requestAnimationFrame y quita listeners
-}
 
 const PAUSE_KEYS = new Set(["KeyP", "Escape"]);
 const IGNORED_TARGETS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
@@ -59,8 +40,8 @@ function isFormTarget(target: EventTarget | null): boolean {
 
 export function createAsteroidsGame(
   canvas: HTMLCanvasElement,
-  callbacks: AsteroidsCallbacks,
-): AsteroidsGame {
+  callbacks: EngineCallbacks,
+): EngineInstance {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("createAsteroidsGame: el canvas no tiene contexto 2D");
 
@@ -90,7 +71,9 @@ export function createAsteroidsGame(
   let destroyed = false;
   let rafId: number | null = null;
   let lastTime: number | null = null;
-  let lastStats: AsteroidsStats | null = null;
+  // Última emisión, para avisar solo cuando algún valor cambia.
+  let lastStats: { score: number; lives: number; level: number; tripleShot: number } | null =
+    null;
 
   const keys = new Set<string>();
   const justPressed = new Set<string>();
@@ -127,22 +110,26 @@ export function createAsteroidsGame(
 
   // ── Stats ─────────────────────────────────────────────────────────────────
   const emitStats = () => {
-    const stats: AsteroidsStats = {
-      score,
-      lives,
-      level,
-      tripleShot: Math.round(ship.tripleShot * 10) / 10,
-    };
+    const tripleShot = Math.round(ship.tripleShot * 10) / 10;
     if (
       lastStats &&
-      lastStats.score === stats.score &&
-      lastStats.lives === stats.lives &&
-      lastStats.level === stats.level &&
-      lastStats.tripleShot === stats.tripleShot
+      lastStats.score === score &&
+      lastStats.lives === lives &&
+      lastStats.level === level &&
+      lastStats.tripleShot === tripleShot
     ) {
       return;
     }
-    lastStats = stats;
+    lastStats = { score, lives, level, tripleShot };
+    const stats: EngineStats = {
+      score,
+      lives,
+      level,
+      extras:
+        tripleShot > 0
+          ? [{ key: "triple", label: "Disparo", value: `3x ${tripleShot.toFixed(1)}s` }]
+          : [],
+    };
     callbacks.onStats(stats);
   };
 

@@ -1,6 +1,6 @@
 # SPEC 07 — Juego real de Tetris en `/juegos/caida/jugar`
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** 2026-11-22
 > **Objetivo:** Portar a TypeScript el juego de `references/started-games/03-tetris/` y montarlo en el reproductor de CAÍDA, conectado al HUD, a la pausa, al modal de puntuación y al leaderboard de Supabase.

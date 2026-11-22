@@ -4,11 +4,9 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import type { Game } from "@/lib/data";
 import { useSession } from "@/components/session-provider";
-import {
-  AsteroidsCanvas,
-  type AsteroidsCanvasHandle,
-} from "@/components/games/asteroids-canvas";
-import type { AsteroidsStats } from "@/lib/games/asteroids/engine";
+import { EngineCanvas, type EngineCanvasHandle } from "@/components/games/engine-canvas";
+import { ENGINES } from "@/lib/games/registry";
+import type { EngineStatExtra, EngineStats } from "@/lib/games/types";
 import { submitScore } from "@/app/juegos/[id]/jugar/actions";
 
 const fmt = (n: number) => n.toLocaleString("es-ES");
@@ -31,12 +29,14 @@ export function GamePlayer({ game }: { game: Game }) {
   const [nameInput, setNameInput] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [saving, startSaving] = useTransition();
-  // Solo con motor real: nivel y triple disparo que emite el motor.
+  // Solo con motor real: nivel y valores extra que emite el motor.
   const [engineLevel, setEngineLevel] = useState(1);
-  const [tripleShot, setTripleShot] = useState(0);
-  const engineRef = useRef<AsteroidsCanvasHandle>(null);
+  const [extras, setExtras] = useState<EngineStatExtra[]>([]);
+  const engineRef = useRef<EngineCanvasHandle>(null);
 
-  const hasEngine = game.engine === "asteroids";
+  const engine = game.engine ? ENGINES[game.engine] : null;
+  const hasEngine = engine !== null;
+  const showLives = engine?.hasLives ?? true;
 
   // Nombre editable en el modal; mientras no se edite, sigue a la sesión.
   const name = nameInput ?? user?.name ?? "INVITADO";
@@ -54,11 +54,11 @@ export function GamePlayer({ game }: { game: Game }) {
     return () => clearInterval(t);
   }, [hasEngine, over, paused]);
 
-  const onStats = (stats: AsteroidsStats) => {
+  const onStats = (stats: EngineStats) => {
     setScore(stats.score);
     setLives(stats.lives);
     setEngineLevel(stats.level);
-    setTripleShot(stats.tripleShot);
+    setExtras(stats.extras ?? []);
   };
 
   const onGameOver = (finalScore: number) => {
@@ -94,7 +94,7 @@ export function GamePlayer({ game }: { game: Game }) {
     setScore(0);
     setLives(3);
     setEngineLevel(1);
-    setTripleShot(0);
+    setExtras([]);
     setPaused(false);
     setOver(false);
     setSaveStatus("idle");
@@ -117,18 +117,23 @@ export function GamePlayer({ game }: { game: Game }) {
           </div>
           <div className="hud-stat lives">
             <div className="l">Vidas</div>
-            <div className="v">{"♥ ".repeat(lives).trim() || "—"}</div>
+            <div className="v">
+              {(showLives && "♥ ".repeat(lives).trim()) || "—"}
+            </div>
           </div>
           <div className="hud-stat level">
             <div className="l">Nivel</div>
             <div className="v">{String(level).padStart(2, "0")}</div>
           </div>
-          {hasEngine && tripleShot > 0 && (
-            <div className="hud-stat triple">
-              <div className="l">Disparo</div>
-              <div className="v">3x {tripleShot.toFixed(1)}s</div>
+          {extras.map((x) => (
+            <div
+              key={x.key}
+              className={x.key === "triple" ? "hud-stat triple" : "hud-stat"}
+            >
+              <div className="l">{x.label}</div>
+              <div className="v">{x.value}</div>
             </div>
-          )}
+          ))}
         </div>
         <div className="hud-actions">
           <button
@@ -160,9 +165,10 @@ export function GamePlayer({ game }: { game: Game }) {
 
       <div className="crt">
         <div className="crt-screen">
-          {hasEngine ? (
-            <AsteroidsCanvas
+          {engine ? (
+            <EngineCanvas
               ref={engineRef}
+              engine={engine}
               paused={paused}
               onStats={onStats}
               onGameOver={onGameOver}
