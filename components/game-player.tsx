@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import type { Game } from "@/lib/data";
 import { useSession } from "@/components/session-provider";
@@ -9,17 +9,28 @@ import {
   type AsteroidsCanvasHandle,
 } from "@/components/games/asteroids-canvas";
 import type { AsteroidsStats } from "@/lib/games/asteroids/engine";
+import { submitScore } from "@/app/juegos/[id]/jugar/actions";
 
 const fmt = (n: number) => n.toLocaleString("es-ES");
 
+// Mayúsculas y solo A-Z, 0-9 y _, máximo 10 caracteres.
+const cleanName = (v: string) =>
+  v
+    .toUpperCase()
+    .replace(/[^A-Z0-9_]/g, "")
+    .slice(0, 10);
+
+type SaveStatus = "idle" | "saved" | "invalid" | "error";
+
 export function GamePlayer({ game }: { game: Game }) {
-  const { user, saveScore } = useSession();
+  const { user } = useSession();
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(3);
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
   const [nameInput, setNameInput] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [saving, startSaving] = useTransition();
   // Solo con motor real: nivel y triple disparo que emite el motor.
   const [engineLevel, setEngineLevel] = useState(1);
   const [tripleShot, setTripleShot] = useState(0);
@@ -67,6 +78,18 @@ export function GamePlayer({ game }: { game: Game }) {
     else setOver(true);
   };
 
+  const save = () => {
+    startSaving(async () => {
+      try {
+        const res = await submitScore({ gameId: game.id, name, score });
+        setSaveStatus(res.status);
+      } catch {
+        // Red caída o servidor inalcanzable.
+        setSaveStatus("error");
+      }
+    });
+  };
+
   const restart = () => {
     setScore(0);
     setLives(3);
@@ -74,7 +97,7 @@ export function GamePlayer({ game }: { game: Game }) {
     setTripleShot(0);
     setPaused(false);
     setOver(false);
-    setSaved(false);
+    setSaveStatus("idle");
     engineRef.current?.reset();
   };
 
@@ -191,28 +214,43 @@ export function GamePlayer({ game }: { game: Game }) {
             <h2>FIN DEL JUEGO</h2>
             <div className="final-label">PUNTUACIÓN FINAL</div>
             <div className="final">{fmt(score)}</div>
-            {!saved ? (
-              <div className="input-row">
-                <input
-                  value={name}
-                  onChange={(e) =>
-                    setNameInput(e.target.value.toUpperCase().slice(0, 10))
-                  }
-                  placeholder="TUS INICIALES"
-                />
-                <button
-                  type="button"
-                  className="btn yellow"
-                  onClick={() => {
-                    saveScore({ game: game.id, score, name });
-                    setSaved(true);
-                  }}
-                >
-                  GUARDAR PUNTUACIÓN
-                </button>
-              </div>
+            {saveStatus !== "saved" ? (
+              <>
+                <div className="input-row">
+                  <input
+                    value={name}
+                    onChange={(e) => setNameInput(cleanName(e.target.value))}
+                    placeholder="TUS INICIALES"
+                    maxLength={10}
+                    disabled={saving}
+                  />
+                  <button
+                    type="button"
+                    className="btn yellow"
+                    onClick={save}
+                    disabled={saving}
+                  >
+                    {saving ? "GUARDANDO..." : "GUARDAR PUNTUACIÓN"}
+                  </button>
+                </div>
+                {!saving && saveStatus === "invalid" && (
+                  <div className="save-msg" role="alert">
+                    NOMBRE NO VÁLIDO: 1-10 CARACTERES A-Z, 0-9 O _
+                  </div>
+                )}
+                {!saving && saveStatus === "error" && (
+                  <div className="save-msg" role="alert">
+                    NO SE PUDO GUARDAR. INTÉNTALO DE NUEVO
+                  </div>
+                )}
+              </>
             ) : (
-              <div className="toast-saved">▸ PUNTUACIÓN GUARDADA_</div>
+              <div className="save-done">
+                <div className="toast-saved">▸ PUNTUACIÓN GUARDADA_</div>
+                <Link href={`/salon?juego=${game.id}`} className="btn ghost">
+                  VER SALÓN DE LA FAMA
+                </Link>
+              </div>
             )}
             <div className="actions">
               <button type="button" className="btn" onClick={restart}>

@@ -22,18 +22,11 @@ export interface ScoreRow {
   rank: number;
   name: string;
   score: number;
-  date: string; // "DD/MM/2026"
+  date: string; // "DD/MM/AAAA"
 }
 
 export interface SessionUser {
   name: string; // mayúsculas, máx. 10 caracteres
-}
-
-export interface SavedScore {
-  game: string; // Game.id
-  score: number;
-  name: string;
-  at: number; // Date.now()
 }
 
 export const GAMES: Game[] = [
