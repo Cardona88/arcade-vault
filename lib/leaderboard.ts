@@ -1,5 +1,6 @@
 // Lectura del ranking real desde Supabase. Solo se usa en el servidor.
 
+import { connection } from "next/server";
 import type { ScoreRow } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,6 +17,10 @@ function formatDate(iso: string): string {
 }
 
 export async function getLeaderboard(gameId: string, limit = 10): Promise<LeaderboardResult> {
+  // Datos por petición. Fuera del try: durante el prerender esta promesa queda
+  // pendiente a propósito y no debe tratarse como un error.
+  await connection();
+
   try {
     const supabase = await createClient();
     const { data, error } = await supabase
