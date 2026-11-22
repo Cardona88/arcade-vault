@@ -3,7 +3,7 @@
 export type GameCategory = "ARCADE" | "PUZZLE" | "SHOOTER" | "VERSUS";
 export type GameColor = "cyan" | "magenta" | "yellow" | "green";
 /** Motor jugable real. Ausente = arena simulada. */
-export type GameEngine = "asteroids";
+export type GameEngine = "asteroids" | "tetris";
 
 export interface Game {
   id: string; // slug usado en la URL
@@ -49,6 +49,7 @@ export const GAMES: Game[] = [
     cat: "PUZZLE",
     cover: "cover-tetro",
     color: "magenta",
+    engine: "tetris",
     best: 184220,
     plays: "31.8K",
   },
