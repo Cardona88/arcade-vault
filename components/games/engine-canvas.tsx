@@ -1,55 +1,60 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef } from "react";
-import {
-  createAsteroidsGame,
-  type AsteroidsCallbacks,
-  type AsteroidsGame,
-  type AsteroidsStats,
-} from "@/lib/games/asteroids/engine";
-import { H, W } from "@/lib/games/asteroids/constants";
+import type {
+  EngineCallbacks,
+  EngineDefinition,
+  EngineInstance,
+  EngineStats,
+} from "@/lib/games/types";
 
-export interface AsteroidsCanvasHandle {
+export interface EngineCanvasHandle {
   end: () => void;
   reset: () => void;
 }
 
-export function AsteroidsCanvas({
+export function EngineCanvas({
+  engine,
   paused,
   onStats,
   onGameOver,
   onPauseRequest,
   ref,
 }: {
+  engine: EngineDefinition;
   paused: boolean;
-  onStats: (stats: AsteroidsStats) => void;
+  onStats: (stats: EngineStats) => void;
   onGameOver: (finalScore: number) => void;
   onPauseRequest: () => void;
-  ref?: React.Ref<AsteroidsCanvasHandle>;
+  ref?: React.Ref<EngineCanvasHandle>;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const gameRef = useRef<AsteroidsGame | null>(null);
+  const gameRef = useRef<EngineInstance | null>(null);
   // Callbacks más recientes; el motor se crea una sola vez y los lee de aquí.
-  const callbacksRef = useRef<AsteroidsCallbacks>({ onStats, onGameOver, onPauseRequest });
+  const callbacksRef = useRef<EngineCallbacks>({ onStats, onGameOver, onPauseRequest });
+  // Estado de pausa más reciente, para aplicarlo si el motor se recrea.
+  const pausedRef = useRef(paused);
 
   useEffect(() => {
     callbacksRef.current = { onStats, onGameOver, onPauseRequest };
+    pausedRef.current = paused;
   });
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const game = createAsteroidsGame(canvas, {
+    const game = engine.create(canvas, {
       onStats: (s) => callbacksRef.current.onStats(s),
       onGameOver: (n) => callbacksRef.current.onGameOver(n),
       onPauseRequest: () => callbacksRef.current.onPauseRequest(),
     });
+    game.setPaused(pausedRef.current);
     gameRef.current = game;
     return () => {
       game.destroy();
       gameRef.current = null;
     };
-  }, []);
+  }, [engine]);
 
   useEffect(() => {
     gameRef.current?.setPaused(paused);
@@ -68,9 +73,9 @@ export function AsteroidsCanvas({
     <canvas
       ref={canvasRef}
       className="game-canvas"
-      width={W}
-      height={H}
-      aria-label="Juego ROCAS: usa las flechas para moverte y Espacio para disparar"
+      width={engine.width}
+      height={engine.height}
+      aria-label={engine.label}
     />
   );
 }
