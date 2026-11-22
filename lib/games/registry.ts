@@ -2,6 +2,7 @@
 // de GameEngine tenga un motor registrado.
 
 import type { GameEngine } from "@/lib/data";
+import { createArkanoidGame } from "./arkanoid/engine";
 import { createAsteroidsGame } from "./asteroids/engine";
 import { createTetrisGame } from "./tetris/engine";
 import type { EngineDefinition } from "./types";
@@ -20,5 +21,12 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     height: 600,
     label: "Juego CAÍDA",
     hasLives: false,
+  },
+  arkanoid: {
+    create: createArkanoidGame,
+    width: 800,
+    height: 600,
+    label: "Juego BLOQUE BUSTER",
+    hasLives: true,
   },
 };
