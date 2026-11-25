@@ -11,3 +11,9 @@
 ## Preferencias y decisiones del usuario
 
 - (Ninguna registrada todavía.)
+
+## Lecciones
+
+- `references/started-games/` solo contiene juegos ya implementados (02-asteroids, 03-tetris, 04-arkanoid); no hay material nuevo reutilizable más allá de `references/source-assets/snake-assets` (ya usado).
+- 2026-11-24: primera ronda de sugerencias; recomendado INVASORES (ver suggestions.md).
+- DUELO PIXEL (VERSUS) choca con el leaderboard numérico: si se propone, definir antes un sistema de puntuación.
