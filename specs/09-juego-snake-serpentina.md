@@ -1,6 +1,6 @@
 # SPEC 09 — Juego real de Snake en `/juegos/serpentina/jugar`
 
-> **Estado:** Aprobado.
+> **Estado:** Implementado.
 > **Depende de:** SPEC 05, SPEC 06, SPEC 07
 > **Fecha:** 2026-11-22
 > **Objetivo:** Crear desde cero el juego Snake en TypeScript y montarlo en el reproductor de SERPENTINA, conectado al HUD, a la pausa, al modal de puntuación y al leaderboard de Supabase.

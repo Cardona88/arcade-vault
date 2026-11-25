@@ -3,7 +3,7 @@
 export type GameCategory = "ARCADE" | "PUZZLE" | "SHOOTER" | "VERSUS";
 export type GameColor = "cyan" | "magenta" | "yellow" | "green";
 /** Motor jugable real. Ausente = arena simulada. */
-export type GameEngine = "asteroids" | "tetris" | "arkanoid";
+export type GameEngine = "asteroids" | "tetris" | "arkanoid" | "snake";
 
 export interface Game {
   id: string; // slug usado en la URL
@@ -58,12 +58,13 @@ export const GAMES: Game[] = [
     id: "serpentina",
     title: "SERPENTINA",
     short: "Crece sin morder tu propia cola.",
-    long: "Una serpiente de luz recorre la grilla buscando núcleos magenta. Cada bocado la alarga y la hace más veloz. Un movimiento en falso y se devora a sí misma.",
+    long: "Una serpiente de luz recorre la grilla devorando frutas pixeladas. Cada bocado la alarga y cada cinco sube el nivel y la velocidad. Choca con un muro o muerde tu cola y se acabó.",
     cat: "ARCADE",
     cover: "cover-snake",
     color: "green",
     best: 7820,
     plays: "9.1K",
+    engine: "snake",
   },
   {
     id: "gloton",
