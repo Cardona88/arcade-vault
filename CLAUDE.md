@@ -9,7 +9,7 @@ Arcade Vault: plataforma de juegos en línea donde los usuarios juegan y compite
 Estado actual:
 
 - Pantallas: home (`/`), biblioteca (`/biblioteca`), detalle de juego (`/juegos/[id]`), reproductor (`/juegos/[id]/jugar`), salón de la fama (`/salon`, con pestañas `?juego=`), acceso (`/acceso`) y acerca de (`/acerca-de`, con formulario de contacto).
-- 4 juegos jugables con motor real en canvas: ROCAS (asteroids), CAÍDA (tetris), BLOQUE BUSTER (arkanoid) y SERPENTINA (snake). El resto del catálogo usa una "arena simulada".
+- 4 juegos jugables con motor real en canvas: ROCAS (asteroids), CAÍDA (tetris), BLOQUE BUSTER (arkanoid) y SERPENTINA (snake). El resto del catálogo usa una "arena simulada". El detalle de cada juego (slug, motor, spec, código, assets y estado en la base de datos) está en `references/implemented-games.md`; actualízalo al añadir o implementar un juego.
 - Leaderboard real en Supabase: al terminar una partida se guarda la puntuación y se muestra el top 10 por juego.
 - La sesión de usuario es simulada (`components/session-provider.tsx`, guarda el usuario en `localStorage` con la clave `av_user`). Todavía no hay Supabase Auth.
 
@@ -74,7 +74,7 @@ Toda funcionalidad grande empieza con una spec en `specs/NN-slug.md` (numeradas,
 
 - `app/acerca-de/actions.ts` — Server Action `sendContactMessage` que envía el formulario de contacto con Resend (incluye honeypot `website`).
 - `components/` — componentes por pantalla (`home/`, `about/`, `games/`) y compartidos (`nav`, `game-card`, `leaderboard-table`, etc.).
-- `references/` — material de referencia, **no es código del producto** (excluido de ESLint y del hook): prototipos de diseño en `references/templates/`, juegos originales en JS en `references/started-games/` y assets fuente en `references/source-assets/`.
+- `references/` — material de referencia, **no es código del producto** (excluido de ESLint y del hook): prototipos de diseño en `references/templates/`, juegos originales en JS en `references/started-games/` , assets fuente en `references/source-assets/` e inventario de juegos en `references/implemented-games.md`.
 
 ## Variables de entorno
 
