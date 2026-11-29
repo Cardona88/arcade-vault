@@ -2,7 +2,7 @@
 name: game-planner
 description: Planifica y decide qué juego nuevo encaja en Arcade Vault. Úsalo cuando haya que proponer, comparar o priorizar juegos para el catálogo antes de lanzar /new-game. Recuerda las sugerencias previas y su estado (sugerido, aceptado, descartado, implementado).
 tools: Read, Glob, Grep, Bash
-model: inherit
+model: sonnet
 memory: project
 color: magenta
 ---

@@ -38,6 +38,7 @@ Toda funcionalidad grande empieza con una spec en `specs/NN-slug.md` (numeradas,
 
 - Usa siempre `/frontend-design` para diseñar la interfaz de usuario.
 - Para juegos nuevos, usa `/new-game` en lugar de `/spec`.
+- Para explorar juegos a partir de un tema, usa el subagente `game-jam` (`.claude/agents/game-jam.md`): diseña un juego y lo divide en 3 specs encadenadas en `specs/game-jam/<game-id>/` (`01-nucleo.md`, `02-contenido.md`, `03-pulido.md`, completas en formato SPEC 07–09, más `pitch.md`), en Borrador y para revisión. Se mueven en orden a `specs/NN-…` antes de `/spec-impl`.
 - Para decidir qué juego añadir, usa antes el subagente `game-planner` (`.claude/agents/game-planner.md`). Tiene memoria de proyecto en `.claude/agent-memory/game-planner/` (registro de sugerencias y decisiones, versionado con git).
 
 ## Hooks y MCP
