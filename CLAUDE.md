@@ -40,6 +40,7 @@ Toda funcionalidad grande empieza con una spec en `specs/NN-slug.md` (numeradas,
 - Para juegos nuevos, usa `/new-game` en lugar de `/spec`.
 - Para explorar juegos a partir de un tema, usa el subagente `game-jam` (`.claude/agents/game-jam.md`): diseña un juego y lo divide en 3 specs encadenadas en `specs/game-jam/<game-id>/` (`01-nucleo.md`, `02-contenido.md`, `03-pulido.md`, completas en formato SPEC 07–09, más `pitch.md`), en Borrador y para revisión. Se mueven en orden a `specs/NN-…` antes de `/spec-impl`.
 - Para decidir qué juego añadir, usa antes el subagente `game-planner` (`.claude/agents/game-planner.md`). Tiene memoria de proyecto en `.claude/agent-memory/game-planner/` (registro de sugerencias y decisiones, versionado con git).
+- Para las skins de los juegos, usa el subagente `skin-designer` (`.claude/agents/skin-designer.md`): audita que cada juego con motor tenga las skins `clasico` (por defecto), `neon` y `retro`, comprueba su contraste sobre el tema oscuro y diseña las que falten en una spec en Borrador (`specs/NN-skins-…`) para `/spec-impl`. Memoria de proyecto en `.claude/agent-memory/skin-designer/` (decisiones y registro de paletas por juego).
 
 ## Hooks y MCP
 
