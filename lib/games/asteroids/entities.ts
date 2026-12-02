@@ -1,6 +1,7 @@
 // Entidades del juego de asteroides, portadas desde
 // references/started-games/02-asteroids/game.js.
-// Cada entidad expone update(dt) y draw(ctx). No hay estado a nivel de módulo.
+// Cada entidad expone update(dt) y draw(ctx, palette). No hay estado a nivel de módulo.
+// Las entidades no guardan la paleta: la reciben en cada draw.
 
 import {
   ASTEROID_HIT_FACTOR,
@@ -12,8 +13,6 @@ import {
   BULLET_RADIUS,
   BULLET_SPEED,
   BULLET_TTL,
-  COLORS,
-  GLOW_BLUR,
   H,
   PARTICLE_MAX_LIFE,
   PARTICLE_MAX_SPEED,
@@ -34,6 +33,7 @@ import {
   SPEEDS,
   TRIPLE_SPREAD,
   W,
+  type AsteroidsPalette,
 } from "./constants";
 
 // ── Utilidades ──────────────────────────────────────────────────────────────
@@ -47,6 +47,13 @@ export const wrap = (v: number, max: number): number => ((v % max) + max) % max;
 export const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 export const rand = (min: number, max: number): number => min + Math.random() * (max - min);
 export const randInt = (min: number, max: number): number => Math.floor(rand(min, max + 1));
+
+/** Aplica el brillo de la paleta. Con glow 0 no toca shadowColor/shadowBlur. */
+export function applyGlow(ctx: CanvasRenderingContext2D, color: string, blur: number): void {
+  if (blur <= 0) return;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = blur;
+}
 
 /** Estado de las teclas de movimiento que la nave lee en cada frame. */
 export interface ShipInput {
@@ -80,11 +87,10 @@ export class Bullet {
     if (this.ttl <= 0) this.dead = true;
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
+  draw(ctx: CanvasRenderingContext2D, palette: AsteroidsPalette): void {
     ctx.save();
-    ctx.fillStyle = COLORS.bullet;
-    ctx.shadowColor = COLORS.bullet;
-    ctx.shadowBlur = GLOW_BLUR;
+    ctx.fillStyle = palette.bullet;
+    applyGlow(ctx, palette.bullet, palette.glow);
     ctx.beginPath();
     ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
     ctx.fill();
@@ -147,12 +153,12 @@ export class Asteroid {
     return [new Asteroid(this.x, this.y, next), new Asteroid(this.x, this.y, next)];
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
+  draw(ctx: CanvasRenderingContext2D, palette: AsteroidsPalette): void {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.rot);
-    ctx.strokeStyle = COLORS.asteroid;
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = palette.asteroid;
+    ctx.lineWidth = palette.lineWidth;
     ctx.lineJoin = "round";
     ctx.beginPath();
     ctx.moveTo(this.verts[0][0], this.verts[0][1]);
@@ -192,17 +198,16 @@ export class PowerUp {
     if (this.ttl <= 0) this.dead = true;
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
+  draw(ctx: CanvasRenderingContext2D, palette: AsteroidsPalette): void {
     // Parpadea en sus 2 últimos segundos de vida
     if (this.ttl < 2 && Math.floor(this.ttl * 8) % 2 === 0) return;
     const pulse = 0.85 + Math.sin(performance.now() / 150) * 0.15;
     const r = this.radius * pulse;
 
     ctx.save();
-    ctx.strokeStyle = COLORS.powerUp;
-    ctx.fillStyle = COLORS.powerUp;
-    ctx.shadowColor = COLORS.powerUp;
-    ctx.shadowBlur = GLOW_BLUR;
+    ctx.strokeStyle = palette.powerUp;
+    ctx.fillStyle = palette.powerUp;
+    applyGlow(ctx, palette.powerUp, palette.glow);
     ctx.lineWidth = 2;
 
     ctx.save();
@@ -288,7 +293,7 @@ export class Ship {
     return [new Bullet(ox, oy, this.angle)];
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
+  draw(ctx: CanvasRenderingContext2D, palette: AsteroidsPalette): void {
     if (this.dead) return;
     // Parpadeo durante la invencibilidad de reaparición
     if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0) return;
@@ -296,10 +301,9 @@ export class Ship {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = COLORS.ship;
-    ctx.shadowColor = COLORS.ship;
-    ctx.shadowBlur = GLOW_BLUR;
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = palette.ship;
+    applyGlow(ctx, palette.ship, palette.glow);
+    ctx.lineWidth = palette.lineWidth;
     ctx.lineJoin = "round";
 
     // Silueta clásica: triángulo con muesca trasera
@@ -317,8 +321,9 @@ export class Ship {
       ctx.moveTo(-8, -4);
       ctx.lineTo(-8 - rand(6, 14), 0);
       ctx.lineTo(-8, 4);
-      ctx.strokeStyle = COLORS.flame;
-      ctx.shadowColor = COLORS.flame;
+      ctx.strokeStyle = palette.flame;
+      applyGlow(ctx, palette.flame, palette.glow);
+      ctx.lineWidth = 1.5;
       ctx.stroke();
     }
 
@@ -355,10 +360,10 @@ export class Particle {
     if (this.ttl <= 0) this.dead = true;
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
+  draw(ctx: CanvasRenderingContext2D, palette: AsteroidsPalette): void {
     ctx.save();
     ctx.globalAlpha = Math.max(0, this.ttl / this.life);
-    ctx.strokeStyle = COLORS.particle;
+    ctx.strokeStyle = palette.particle;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(this.x, this.y);
