@@ -679,6 +679,89 @@ body { position: relative; z-index: 2; display: flex; flex-direction: column; mi
   background: var(--green); box-shadow: 0 0 6px var(--green);
 }
 
+/* selector de skin (SPEC 10): botones de modo del monitor, bajo el bisel */
+.skin-picker {
+  position: relative; /* por encima del fondo fijo .av-bg */
+  display: flex; align-items: center; justify-content: flex-end;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 0 8px;
+  flex-wrap: wrap;
+}
+.skin-picker-label {
+  font-family: var(--pixel);
+  font-size: 8px;
+  letter-spacing: 0.16em;
+  color: var(--ink-dim);
+}
+.skin-picker-options { display: flex; gap: 8px; }
+.skin-opt {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 9px 12px 9px 9px;
+  font-family: var(--pixel);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--ink-dim);
+  background: linear-gradient(180deg, #1b1b22, #111118);
+  border: 1px solid #2a2a35;
+  border-radius: 4px;
+  box-shadow: 0 2px 0 #050507, inset 0 1px 0 rgba(255,255,255,0.06);
+  cursor: pointer;
+  transition: transform 80ms ease, color 160ms, border-color 160ms, box-shadow 160ms;
+}
+.skin-opt:hover { color: var(--ink); border-color: var(--ink-faint); }
+.skin-opt:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+/* activo: botón hundido y mini pantalla encendida */
+.skin-opt[aria-pressed="true"] {
+  color: var(--cyan);
+  border-color: var(--cyan);
+  background: #0a0a0f;
+  transform: translateY(2px);
+  box-shadow: 0 0 0 #050507, inset 0 2px 6px rgba(0,0,0,0.8), 0 0 10px rgba(0,245,255,0.25);
+}
+/* mini pantalla con la tinta de cada skin */
+.skin-swatch {
+  position: relative;
+  width: 22px; height: 16px;
+  border-radius: 2px / 4px;
+  background: #000;
+  box-shadow: inset 0 0 0 1px #2a2a35;
+  opacity: 0.45;
+  overflow: hidden;
+  transition: opacity 160ms, box-shadow 160ms;
+}
+.skin-swatch::before,
+.skin-swatch::after {
+  content: ""; position: absolute; height: 2px; border-radius: 1px;
+}
+.skin-swatch::before { left: 4px; top: 5px; width: 9px; }
+.skin-swatch::after { right: 4px; bottom: 4px; width: 6px; }
+.skin-clasico .skin-swatch::before { background: #ffffff; }
+.skin-clasico .skin-swatch::after { background: #a0a0a0; }
+.skin-neon .skin-swatch::before { background: #00f5ff; box-shadow: 0 0 4px #00f5ff; }
+.skin-neon .skin-swatch::after { background: #ff006e; box-shadow: 0 0 4px #ff006e; }
+.skin-retro .skin-swatch {
+  background:
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.35) 0 1px, transparent 1px 3px),
+    #030803;
+}
+.skin-retro .skin-swatch::before { background: #b6ffb0; }
+.skin-retro .skin-swatch::after { background: #46d65a; }
+.skin-opt:hover .skin-swatch { opacity: 0.75; }
+.skin-opt[aria-pressed="true"] .skin-swatch {
+  opacity: 1;
+  box-shadow: inset 0 0 0 1px var(--cyan), 0 0 8px rgba(0,245,255,0.35);
+}
+@media (max-width: 560px) {
+  .skin-picker { justify-content: stretch; }
+  .skin-picker-options { flex: 1; }
+  .skin-opt { flex: 1; justify-content: center; padding: 9px 6px; font-size: 8px; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skin-opt, .skin-swatch { transition: none; }
+  .skin-opt[aria-pressed="true"] { transform: none; }
+}
+
 /* real in-screen game: resolución interna fija 800×600, escalada al CRT */
 .game-canvas {
   position: absolute; inset: 0;
