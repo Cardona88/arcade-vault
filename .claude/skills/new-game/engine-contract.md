@@ -30,14 +30,26 @@ export interface EngineInstance {
   end: () => void; // fuerza gameover y llama onGameOver
   reset: () => void; // vuelve a la pantalla de inicio con el estado inicial
   destroy: () => void; // cancela requestAnimationFrame, quita listeners y libera assets
+  /** Cambia la paleta en caliente, sin reiniciar la partida y repintando aunque esté en pausa.
+   *  Obligatorio si la definición declara supportsSkins: true. */
+  setSkin?: (skin: SkinId) => void;
+}
+
+export interface EngineOptions {
+  skin: SkinId; // skin inicial con la que se crea el motor
 }
 
 export interface EngineDefinition {
-  create: (canvas: HTMLCanvasElement, callbacks: EngineCallbacks) => EngineInstance;
+  create: (
+    canvas: HTMLCanvasElement,
+    callbacks: EngineCallbacks,
+    options: EngineOptions,
+  ) => EngineInstance;
   width: number; // resolución interna del canvas
   height: number;
   label: string; // aria-label del canvas
   hasLives: boolean; // false = el HUD muestra "—" en Vidas
+  supportsSkins: boolean; // true = el reproductor muestra el selector de skin
 }
 ```
 
@@ -47,7 +59,14 @@ import type { GameEngine } from "@/lib/data";
 import type { EngineDefinition } from "./types";
 
 export const ENGINES: Record<GameEngine, EngineDefinition> = {
-  asteroids: { create: createAsteroidsGame, width: 800, height: 600, label: "...", hasLives: true },
+  asteroids: {
+    create: createAsteroidsGame,
+    width: 800,
+    height: 600,
+    label: "...",
+    hasLives: true,
+    supportsSkins: true,
+  },
   // <engine>: { ... }
 };
 ```
@@ -66,6 +85,7 @@ export interface EngineCanvasHandle {
 export function EngineCanvas(props: {
   engine: EngineDefinition;
   paused: boolean;
+  skin: SkinId;
   onStats: (stats: EngineStats) => void;
   onGameOver: (finalScore: number) => void;
   onPauseRequest: () => void;
@@ -78,8 +98,30 @@ Mismo funcionamiento que `components/games/asteroids-canvas.tsx` hoy:
 - `callbacksRef` con los callbacks más recientes. El motor se crea una sola vez por `engine`.
 - `useEffect` crea el motor y llama a `destroy()` en el cleanup (seguro en Strict Mode).
 - `useEffect` sobre `paused` llama a `setPaused`.
+- El motor se crea con `{ skin: skinRef.current }` y un `useEffect` sobre `skin` llama a `setSkin?.(skin)` sin recrearlo.
 - `useImperativeHandle` expone `end` y `reset`.
 - `<canvas className="game-canvas" width={engine.width} height={engine.height} aria-label={engine.label} />`.
+
+## Skins (SPEC 10)
+
+Todo juego nuevo con motor sale con las tres skins de `lib/games/skins.ts`: `clasico` (por defecto), `neon` y `retro`.
+
+- `constants.ts` define `interface <Juego>Palette` y `export const PALETTES: Record<SkinId, <Juego>Palette>`. Es el **único** lugar del motor con hex o `rgba(`. `entities.ts` y `engine.ts` no escriben colores a mano.
+- La paleta activa es una variable de la instancia: `let palette = PALETTES[options.skin]`. Las entidades no la guardan; la reciben en `draw(ctx, palette)`.
+- `setSkin(skin)` valida con `isSkinId` (desconocido = `DEFAULT_SKIN`), cambia `palette`, reconstruye recursos visuales si hace falta (p. ej. una capa CRT prerrenderizada) y llama a `draw()` para repintar aunque esté en pausa. No toca fase, puntuación, entidades ni el loop.
+- Glow: `shadowBlur` solo si `palette.glow > 0`. Hitboxes, velocidades y puntos nunca dependen de la skin.
+- `registry.ts`: `supportsSkins: true`. `destroy()` libera los recursos de la skin.
+- Convención de colores:
+  - `clasico`: tinta clara sobre negro, sin glow, como el género original. Un único acento si el juego lo necesita.
+  - `neon`: tokens del vault (`--cyan`, `--magenta`, `--yellow`, `--green`, `--ink`) con glow.
+  - `retro`: paleta limitada de época (fósforo, CGA, Game Boy…), sin glow; scanlines o viñeta opcionales.
+- Checklist de modo oscuro por skin (contraste WCAG sobre el fondo del canvas):
+  - [ ] Fondo con luminancia ≤ 0.05.
+  - [ ] Texto ≥ 4.5:1.
+  - [ ] Elementos de juego ≥ 3:1.
+  - [ ] Elementos distintos que solo se diferencian por color ≥ 1.3:1 entre sí (si no, que difieran en forma).
+  - [ ] Sin rellenos grandes con luminancia > 0.7.
+- Juegos con sprites PNG: hace falta una estrategia por skin (hojas alternativas o tintado). Decídela en la spec.
 
 ## Paso 0 — Refactor de ROCAS al contrato (solo la primera vez)
 
@@ -101,12 +143,13 @@ Aplica solo si `lib/games/types.ts` no existe. Va como paso 0 del plan de la spe
 
 ## Checklist de integración de un juego
 
-- [ ] `lib/games/<engine>/constants.ts`: dimensiones, física, puntos, colores del vault.
-- [ ] `lib/games/<engine>/entities.ts` (si hay entidades), cada una con `update(dt)` y `draw(ctx)`.
-- [ ] `lib/games/<engine>/engine.ts`: `create<Nombre>Game(canvas, callbacks): EngineInstance`.
+- [ ] `lib/games/<engine>/constants.ts`: dimensiones, física, puntos y `PALETTES` con `clasico`, `neon` y `retro`.
+- [ ] `lib/games/<engine>/entities.ts` (si hay entidades), cada una con `update(dt)` y `draw(ctx, palette)`.
+- [ ] `lib/games/<engine>/engine.ts`: `create<Nombre>Game(canvas, callbacks, options): EngineInstance` con `setSkin`.
 - [ ] Assets en `public/games/<engine>/` (si hay).
 - [ ] `lib/data.ts`: valor nuevo en `GameEngine` y `engine: "<engine>"` en la entrada del catálogo. `short` y `long` describen el juego real.
-- [ ] `lib/games/registry.ts`: entrada `<engine>`.
+- [ ] `lib/games/registry.ts`: entrada `<engine>` con `supportsSkins: true`.
+- [ ] Checklist de modo oscuro verificada para las tres skins.
 - [ ] Entrada nueva en `GAMES`: migración `add_game_<slug>` aplicada con MCP y copiada en `supabase/migrations/`. Clase `cover-<slug>` en `app/globals.css`.
 - [ ] `components/game-player.tsx` sin cambios específicos del juego.
 - [ ] `npm run lint`, `npx tsc --noEmit` y `npm run build` pasan.

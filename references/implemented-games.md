@@ -2,27 +2,29 @@
 
 Inventario de los juegos del catálogo, cruzando la tabla `games` de Supabase con el código (`lib/data.ts` y `lib/games/registry.ts`).
 
-_Actualizado: 24/11/2026._
+_Actualizado: 02/12/2026._
 
 ## Resumen
 
 - **Juegos en la base de datos:** 8 (tabla `games`).
 - **Implementados con motor real:** 4 (ROCAS, CAÍDA, BLOQUE BUSTER y SERPENTINA).
 - **Con arena simulada (sin motor):** 4 (GLOTÓN, INVASORES, RANARIA y DUELO PIXEL).
+- **Con skins (`clasico`, `neon`, `retro`):** 1 (ROCAS). CAÍDA, BLOQUE BUSTER y SERPENTINA aún no tienen.
 
 ## Juegos implementados (motor real en canvas)
 
-| Juego         | id (slug)       | Motor (`GameEngine`) | Categoría | Vidas | Spec                                     | Partidas en BD | Mejor marca en BD |
-| ------------- | --------------- | -------------------- | --------- | ----- | ---------------------------------------- | -------------- | ----------------- |
-| ROCAS         | `rocas`         | `asteroids`          | SHOOTER   | Sí    | `specs/05-juego-asteroides-rocas.md`     | 3              | 24 680            |
-| CAÍDA         | `caida`         | `tetris`             | PUZZLE    | No    | `specs/07-juego-tetris-caida.md`         | 2              | 1 164             |
-| BLOQUE BUSTER | `bloque-buster` | `arkanoid`           | ARCADE    | Sí    | `specs/08-juego-arkanoid-bloque-buster.md` | 2            | 2 080             |
-| SERPENTINA    | `serpentina`    | `snake`              | ARCADE    | No    | `specs/09-juego-snake-serpentina.md`     | 2              | 420               |
+| Juego         | id (slug)       | Motor (`GameEngine`) | Categoría | Vidas | Skins                       | Spec                                     | Partidas en BD | Mejor marca en BD |
+| ------------- | --------------- | -------------------- | --------- | ----- | --------------------------- | ---------------------------------------- | -------------- | ----------------- |
+| ROCAS         | `rocas`         | `asteroids`          | SHOOTER   | Sí    | clasico, neon, retro (SPEC 10) | `specs/05-juego-asteroides-rocas.md`     | 3              | 24 680            |
+| CAÍDA         | `caida`         | `tetris`             | PUZZLE    | No    | —                           | `specs/07-juego-tetris-caida.md`         | 2              | 1 164             |
+| BLOQUE BUSTER | `bloque-buster` | `arkanoid`           | ARCADE    | Sí    | —                           | `specs/08-juego-arkanoid-bloque-buster.md` | 2            | 2 080             |
+| SERPENTINA    | `serpentina`    | `snake`              | ARCADE    | No    | —                           | `specs/09-juego-snake-serpentina.md`     | 2              | 420               |
 
 ### ROCAS (asteroids)
 
 - **Descripción:** nave triangular en gravedad cero; rota, propulsa y dispara para partir asteroides en fragmentos. Power-up verde de disparo triple.
 - **Código:** `lib/games/asteroids/` (`constants.ts`, `entities.ts`, `engine.ts`).
+- **Skins:** `clasico` (por defecto, blanco sobre negro sin glow), `neon` (paleta original del vault con glow) y `retro` (fósforo verde con scanlines y viñeta). Paletas en `PALETTES` de `constants.ts`; selector en el reproductor, guardado en `localStorage` (`av_skin_rocas`). Spec: `specs/10-skins-rocas.md`.
 - **Referencia original:** `references/started-games/02-asteroids`.
 
 ### CAÍDA (tetris)
@@ -45,7 +47,7 @@ _Actualizado: 24/11/2026._
 - **Assets:** `public/games/snake/fruits.png`.
 - **Referencia original:** ninguna (creado a partir de una descripción).
 
-Todos los motores usan resolución interna 800×600 y se registran en `ENGINES` (`lib/games/registry.ts`).
+Todos los motores usan resolución interna 800×600 y se registran en `ENGINES` (`lib/games/registry.ts`). Solo `asteroids` tiene `supportsSkins: true`; los demás siguen con su paleta fija hasta tener su propia spec de skins.
 
 ## Juegos pendientes (arena simulada)
 
