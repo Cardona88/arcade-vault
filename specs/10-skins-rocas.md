@@ -1,6 +1,6 @@
 # SPEC 10 — Skins `clasico`, `neon` y `retro` para ROCAS (y contrato de skins)
 
-> **Estado:** Aprobado.
+> **Estado:** Implementado.
 > **Depende de:** SPEC 05, SPEC 07
 > **Fecha:** 2026-12-02
 > **Objetivo:** Crear el contrato de skins de los motores (`SkinId`, `PALETTES`, `setSkin`, selector en el reproductor con persistencia por juego) y entregar con él las tres skins de ROCAS: `clasico` (por defecto), `neon` (la paleta actual) y `retro` (fósforo verde con scanlines y viñeta). CAÍDA, BLOQUE BUSTER y SERPENTINA quedan para specs posteriores.
@@ -332,27 +332,27 @@ Antes del paso 1, leer en `node_modules/next/dist/docs/` la guía de Client Comp
 
 ## Criterios de aceptación
 
-- [ ] `npm run lint`, `npx tsc --noEmit` y `npm run build` terminan sin errores.
-- [ ] `lib/games/skins.ts` exporta `SkinId`, `DEFAULT_SKIN = "clasico"` y `SKINS` con `CLÁSICO`, `NEÓN` y `RETRO`.
-- [ ] `PALETTES` de asteroides tiene exactamente las mismas claves en las tres skins (lo garantiza `Record<SkinId, AsteroidsPalette>`).
-- [ ] `lib/games/asteroids/` no contiene `COLORS`, `GLOW_BLUR` ni hex o `rgba(` fuera de `constants.ts`.
-- [ ] Primera visita a `/juegos/rocas/jugar`: skin `CLÁSICO` (blanco sobre negro, sin glow, sin scanlines).
-- [ ] La skin `NEÓN` se ve igual que el ROCAS actual (mismos hex y glow).
-- [ ] La skin `RETRO` muestra fósforo verde, scanlines y viñeta, sin glow.
-- [ ] En las tres skins se ven con claridad la pantalla de inicio (título, subtítulo, teclas, controles, CTA), la nave, la llama, los asteroides de los tres tamaños, las balas (simples y triples), el power-up `3x`, las partículas, el HUD del canvas y el contador `3x`.
-- [ ] Cambiar de skin jugando no reinicia la partida: puntuación, vidas, nivel, asteroides, balas y power-ups se conservan.
-- [ ] Cambiar de skin con el juego en pausa repinta el canvas al instante y mantiene la pausa.
-- [ ] Hitboxes, radios, velocidades y puntos son idénticos en las tres skins (el diff de `constants.ts` fuera de `PALETTES` y de la capa CRT es nulo).
-- [ ] La skin elegida se guarda en `localStorage` con la clave `av_skin_rocas` y se recupera al recargar.
-- [ ] Valor inválido, ausente o `localStorage` bloqueado: `CLÁSICO` y sin errores en consola.
-- [ ] El selector solo aparece en ROCAS. CAÍDA, BLOQUE BUSTER, SERPENTINA y la arena simulada no lo muestran y siguen funcionando igual.
-- [ ] El selector se maneja con teclado (`Tab`, `Enter`) y tras activarlo `Espacio` no lo vuelve a activar mientras se juega.
-- [ ] `components/game-player.tsx` y `engine-canvas.tsx` no contienen código específico de `asteroids`.
-- [ ] Checklist de modo oscuro (tablas de esta spec) verificada para las tres skins con el cálculo de contraste: fondo ≤ 0.05, texto ≥ 4.5:1, elementos ≥ 3:1, distinción ≥ 1.3:1 y sin rellenos deslumbrantes.
-- [ ] El motor sigue sin importar React ni declarar estado a nivel de módulo; `destroy()` libera la capa CRT.
-- [ ] El frame de `retro` se mantiene fluido (≈ 60 fps) con la capa CRT en pantalla de 4:3 estándar.
-- [ ] `references/implemented-games.md` y `.claude/skills/new-game/engine-contract.md` documentan las skins.
-- [ ] La consola del navegador no muestra errores ni avisos de hidratación en `/juegos/rocas/jugar`.
+- [x] `npm run lint`, `npx tsc --noEmit` y `npm run build` terminan sin errores.
+- [x] `lib/games/skins.ts` exporta `SkinId`, `DEFAULT_SKIN = "clasico"` y `SKINS` con `CLÁSICO`, `NEÓN` y `RETRO`.
+- [x] `PALETTES` de asteroides tiene exactamente las mismas claves en las tres skins (lo garantiza `Record<SkinId, AsteroidsPalette>`).
+- [x] `lib/games/asteroids/` no contiene `COLORS`, `GLOW_BLUR` ni hex o `rgba(` fuera de `constants.ts`.
+- [x] Primera visita a `/juegos/rocas/jugar`: skin `CLÁSICO` (blanco sobre negro, sin glow, sin scanlines).
+- [x] La skin `NEÓN` se ve igual que el ROCAS actual (mismos hex y glow).
+- [x] La skin `RETRO` muestra fósforo verde, scanlines y viñeta, sin glow.
+- [x] En las tres skins se ven con claridad la pantalla de inicio (título, subtítulo, teclas, controles, CTA), la nave, la llama, los asteroides de los tres tamaños, las balas (simples y triples), el power-up `3x`, las partículas, el HUD del canvas y el contador `3x`.
+- [x] Cambiar de skin jugando no reinicia la partida: puntuación, vidas, nivel, asteroides, balas y power-ups se conservan.
+- [x] Cambiar de skin con el juego en pausa repinta el canvas al instante y mantiene la pausa.
+- [x] Hitboxes, radios, velocidades y puntos son idénticos en las tres skins (el diff de `constants.ts` fuera de `PALETTES` y de la capa CRT es nulo).
+- [x] La skin elegida se guarda en `localStorage` con la clave `av_skin_rocas` y se recupera al recargar.
+- [x] Valor inválido, ausente o `localStorage` bloqueado: `CLÁSICO` y sin errores en consola.
+- [x] El selector solo aparece en ROCAS. CAÍDA, BLOQUE BUSTER, SERPENTINA y la arena simulada no lo muestran y siguen funcionando igual.
+- [x] El selector se maneja con teclado (`Tab`, `Enter`) y tras activarlo `Espacio` no lo vuelve a activar mientras se juega.
+- [x] `components/game-player.tsx` y `engine-canvas.tsx` no contienen código específico de `asteroids`.
+- [x] Checklist de modo oscuro (tablas de esta spec) verificada para las tres skins con el cálculo de contraste: fondo ≤ 0.05, texto ≥ 4.5:1, elementos ≥ 3:1, distinción ≥ 1.3:1 y sin rellenos deslumbrantes.
+- [x] El motor sigue sin importar React ni declarar estado a nivel de módulo; `destroy()` libera la capa CRT.
+- [x] El frame de `retro` se mantiene fluido (≈ 60 fps) con la capa CRT en pantalla de 4:3 estándar.
+- [x] `references/implemented-games.md` y `.claude/skills/new-game/engine-contract.md` documentan las skins.
+- [x] La consola del navegador no muestra errores ni avisos de hidratación en `/juegos/rocas/jugar`.
 
 ---
 
