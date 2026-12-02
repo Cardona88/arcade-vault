@@ -163,3 +163,7 @@ export const SCANLINE_ALPHA = 0.22;
 /** Fracción del radio hasta la que la viñeta es transparente. */
 export const VIGNETTE_INNER = 0.55;
 export const VIGNETTE_ALPHA = 0.45;
+/** Colores derivados de la capa CRT (negro con las opacidades de arriba). */
+export const SCANLINE_COLOR = `rgba(0, 0, 0, ${SCANLINE_ALPHA})`;
+export const VIGNETTE_CLEAR = "rgba(0, 0, 0, 0)";
+export const VIGNETTE_EDGE = `rgba(0, 0, 0, ${VIGNETTE_ALPHA})`;
