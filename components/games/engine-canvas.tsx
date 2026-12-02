@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef } from "react";
+import { DEFAULT_SKIN } from "@/lib/games/skins";
 import type {
   EngineCallbacks,
   EngineDefinition,
@@ -43,11 +44,15 @@ export function EngineCanvas({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const game = engine.create(canvas, {
-      onStats: (s) => callbacksRef.current.onStats(s),
-      onGameOver: (n) => callbacksRef.current.onGameOver(n),
-      onPauseRequest: () => callbacksRef.current.onPauseRequest(),
-    });
+    const game = engine.create(
+      canvas,
+      {
+        onStats: (s) => callbacksRef.current.onStats(s),
+        onGameOver: (n) => callbacksRef.current.onGameOver(n),
+        onPauseRequest: () => callbacksRef.current.onPauseRequest(),
+      },
+      { skin: DEFAULT_SKIN },
+    );
     game.setPaused(pausedRef.current);
     gameRef.current = game;
     return () => {

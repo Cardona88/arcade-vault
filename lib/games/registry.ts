@@ -15,6 +15,7 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     height: 600,
     label: "Juego ROCAS",
     hasLives: true,
+    supportsSkins: true,
   },
   tetris: {
     create: createTetrisGame,
@@ -22,6 +23,7 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     height: 600,
     label: "Juego CAÍDA",
     hasLives: false,
+    supportsSkins: false,
   },
   arkanoid: {
     create: createArkanoidGame,
@@ -29,11 +31,14 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     height: 600,
     label: "Juego BLOQUE BUSTER",
     hasLives: true,
-  },  snake: {
+    supportsSkins: false,
+  },
+  snake: {
     create: createSnakeGame,
     width: 800,
     height: 600,
     label: "Juego SERPENTINA",
     hasLives: false,
+    supportsSkins: false,
   },
 };
