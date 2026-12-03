@@ -4,7 +4,7 @@
 
 ## Estado del contrato de skins (revisado 2026-12-02)
 
-- Contrato YA en el código (SPEC 10 implementada): `skins.ts`, `EngineOptions`, `supportsSkins`, `setSkin?`, selector. ROCAS y BLOQUE BUSTER (SPEC 11, implementada) con skins; spec 12 (SERPENTINA) pendiente. CAÍDA sin spec.
+- Contrato YA en el código (SPEC 10 implementada): `skins.ts`, `EngineOptions`, `supportsSkins`, `setSkin?`, selector. ROCAS, BLOQUE BUSTER (SPEC 11) y SERPENTINA (SPEC 12) con skins; falta CAÍDA. CAÍDA sin spec.
 - Estrategia sprites PNG (spec 11): `neon` = spritesheet + glow; `clasico`/`retro` vectorial; capa CRT a compartir en `lib/games/crt-layer.ts`.
 - Obsoleto lo siguiente salvo la línea de ROCAS:
 
@@ -29,7 +29,7 @@
 ## Actualización 2026-12-02 (SERPENTINA)
 
 - El contrato de skins YA existe en el código (SPEC 10 implementada: `skins.ts`, `setSkin?`, `supportsSkins`, selector y `av_skin_<id>`). Solo ROCAS lo usa; las specs siguientes solo tocan motor + `registry.ts` + docs.
-- `specs/12-skins-serpentina.md` (Borrador): fruta PNG -> `clasico` cuadrado vectorial, `neon` sprite + glow, `retro` silueta tintada prerrenderizada. Pendiente del usuario: ¿`clasico` con sprites originales en vez de cuadrado? Spec 11 reservada a BLOQUE BUSTER.
+- `specs/12-skins-serpentina.md` (implementada en rama `spec-12-skins-serpentina`): `clasico` cuadrado vectorial, `neon` sprite + glow, `retro` silueta tintada (atlas `source-in`). Pendiente: fallback de `garlic` en `neon` (2.78:1 por mediana).
 - Lección: en `clasico` cuerpo `#d0d0d0` vs fruta `#33ff66` da 1.15:1; usar `#a0a0a0` (1.95:1). Sin PIL en el entorno: el contraste de sprites PNG se mide en el navegador.
 - Contraste clasico con colores planos: comprobar pares ADYACENTES por nivel (levels.ts); verde/naranja/gris/azul/violeta con luminancias similares dan <1.3; ajustar luminancia, no solo tono.
 - No usar `pkill` ni `cat` sin entrada en Bash (el clasificador lo bloquea / se cuelga). PIL no está instalado: no se pueden muestrear sprites desde aquí; se miden en el navegador (getImageData). Capa CRT compartida en `lib/games/crt-layer.ts` (`createCrtLayer(W, H, palette)`); reutilizarla en specs nuevas.
