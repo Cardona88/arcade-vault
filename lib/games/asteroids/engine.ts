@@ -17,19 +17,14 @@ import {
   POWERUP_DURATION,
   POWERUP_GUARANTEED_KILLS,
   RESPAWN_DELAY,
-  SCANLINE_COLOR,
-  SCANLINE_PERIOD,
   SHIP_EXPLOSION_PARTICLES,
   SPAWN_SAFE_DIST,
   START_LEVEL,
   START_LIVES,
-  VIGNETTE_CLEAR,
-  VIGNETTE_EDGE,
-  VIGNETTE_INNER,
   W,
-  type AsteroidsPalette,
 } from "./constants";
 import { Asteroid, Bullet, Particle, PowerUp, Ship, applyGlow, dist, rand } from "./entities";
+import { createCrtLayer } from "../crt-layer";
 import { DEFAULT_SKIN, isSkinId, type SkinId } from "../skins";
 import type { EngineCallbacks, EngineInstance, EngineOptions, EngineStats } from "../types";
 
@@ -39,35 +34,6 @@ const PAUSE_KEYS = new Set(["KeyP", "Escape"]);
 const IGNORED_TARGETS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
 const FALLBACK_PIXEL_FONT = "monospace";
-
-/**
- * Prerrenderiza la capa CRT (scanlines y viñeta) en un canvas fuera de pantalla.
- * Devuelve null si la paleta no pide ninguna de las dos.
- */
-function buildCrtLayer(palette: AsteroidsPalette): HTMLCanvasElement | null {
-  if (!palette.scanlines && !palette.vignette) return null;
-  const layer = document.createElement("canvas");
-  layer.width = W;
-  layer.height = H;
-  const lctx = layer.getContext("2d");
-  if (!lctx) return null;
-
-  if (palette.scanlines) {
-    lctx.fillStyle = SCANLINE_COLOR;
-    for (let y = 0; y < H; y += SCANLINE_PERIOD) lctx.fillRect(0, y, W, 1);
-  }
-
-  if (palette.vignette) {
-    const outer = Math.hypot(W / 2, H / 2);
-    const g = lctx.createRadialGradient(W / 2, H / 2, outer * VIGNETTE_INNER, W / 2, H / 2, outer);
-    g.addColorStop(0, VIGNETTE_CLEAR);
-    g.addColorStop(1, VIGNETTE_EDGE);
-    lctx.fillStyle = g;
-    lctx.fillRect(0, 0, W, H);
-  }
-
-  return layer;
-}
 
 function isFormTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && IGNORED_TARGETS.has(target.tagName);
@@ -92,7 +58,7 @@ export function createAsteroidsGame(
   // Paleta activa: único origen de los colores del dibujo.
   let palette = PALETTES[isSkinId(options.skin) ? options.skin : DEFAULT_SKIN];
   // Capa CRT prerrenderizada; null si la paleta no la usa.
-  let crtLayer = buildCrtLayer(palette);
+  let crtLayer = createCrtLayer(W, H, palette);
   let phase: AsteroidsPhase = "ready";
   let ship = new Ship();
   let bullets: Bullet[] = [];
@@ -507,7 +473,7 @@ export function createAsteroidsGame(
     setSkin(skin: SkinId) {
       // Solo cambia la paleta: no toca fase, puntuación, entidades ni el loop.
       palette = PALETTES[isSkinId(skin) ? skin : DEFAULT_SKIN];
-      crtLayer = buildCrtLayer(palette);
+      crtLayer = createCrtLayer(W, H, palette);
       draw(); // repinta aunque el motor esté en pausa
     },
 
