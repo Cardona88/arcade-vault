@@ -26,6 +26,7 @@ import {
 import { hitsBody, isOutside, isValidTurn, nextHead, randomFreeCell, sameCell } from "./entities";
 import type { Cell, Direction, Fruit } from "./entities";
 import { FRUIT_NAMES, FRUIT_SPRITES } from "./sprites";
+import { createCrtLayer } from "../crt-layer";
 import { DEFAULT_SKIN, isSkinId, type SkinId } from "../skins";
 import type { EngineCallbacks, EngineInstance, EngineOptions } from "../types";
 
@@ -92,6 +93,8 @@ export function createSnakeGame(
   let palette = PALETTES[isSkinId(options.skin) ? options.skin : DEFAULT_SKIN];
   // Atlas de siluetas de `retro`; null en las demás skins o con el PNG sin cargar.
   let silhouetteAtlas: HTMLCanvasElement | null = null;
+  // Capa CRT prerrenderizada; null si la paleta no la usa.
+  let crtLayer = createCrtLayer(W, H, palette);
   let phase: SnakePhase = "loading";
   let snake: Cell[] = [];
   let direction: Direction = START_DIRECTION;
@@ -430,14 +433,15 @@ export function createSnakeGame(
 
     if (phase === "loading") {
       drawLoadingScreen();
-      return;
+    } else {
+      drawGrid();
+      drawFruit();
+      drawSnake();
+      if (phase === "ready") drawStartScreen();
     }
 
-    drawGrid();
-    drawFruit();
-    drawSnake();
-
-    if (phase === "ready") drawStartScreen();
+    // Capa CRT encima de todo: un único drawImage por frame.
+    if (crtLayer) ctx.drawImage(crtLayer, 0, 0);
   };
 
   // ── Loop ──────────────────────────────────────────────────────────────────
@@ -489,6 +493,7 @@ export function createSnakeGame(
       // Solo cambia la paleta: no toca fase, serpiente, fruta, puntos ni el loop.
       palette = PALETTES[isSkinId(skin) ? skin : DEFAULT_SKIN];
       syncSilhouetteAtlas(palette); // la fruta conserva celda y tipo; solo cambia su dibujo
+      crtLayer = createCrtLayer(W, H, palette);
       draw(); // repinta aunque el motor esté en pausa
     },
 
@@ -504,6 +509,9 @@ export function createSnakeGame(
       if (rafId !== null) cancelAnimationFrame(rafId);
       rafId = null;
       window.removeEventListener("keydown", onKeyDown);
+      // Libera los recursos de la skin.
+      silhouetteAtlas = null;
+      crtLayer = null;
       // Una carga tardía no debe tocar una instancia destruida.
       fruitsImg.onload = null;
       fruitsImg.onerror = null;
