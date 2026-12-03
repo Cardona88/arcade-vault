@@ -1,6 +1,6 @@
 # SPEC 11 — Skins `clasico`, `neon` y `retro` para BLOQUE BUSTER
 
-> **Estado:** Borrador.
+> **Estado:** Aprobado.
 > **Depende de:** SPEC 08, SPEC 10
 > **Fecha:** 2026-12-02
 > **Objetivo:** Dar a BLOQUE BUSTER las tres skins del vault, `clasico` (por defecto), `neon` y `retro`, con el contrato y el selector que creó la SPEC 10. El juego tiene sprites PNG, así que la spec fija la estrategia de dibujo por skin: `neon` conserva el spritesheet actual con glow; `clasico` y `retro` dibujan bloques, paleta y pelota en vectorial (`fillRect`) con paleta propia.
