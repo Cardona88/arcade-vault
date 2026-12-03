@@ -127,6 +127,7 @@ Todo juego nuevo con motor sale con las tres skins de `lib/games/skins.ts`: `cla
   - Glow solo en los elementos móviles (paleta y pelota): `shadowBlur` en decenas de sprites por frame es caro.
   - Con pocos colores (`retro`), los tipos se distinguen por tono **y** patrón (sólido, rayas, puntos, contorno).
   - Solo la skin con sprites espera a que cargue la imagen; las vectoriales se juegan sin ella. `setSkin` hacia la skin con sprites, con la imagen sin cargar, muestra "CARGANDO…".
+  - Alternativa sin vectorizar, SERPENTINA (SPEC 12): **silueta tintada**. Un atlas fuera de pantalla del tamaño del PNG, con la imagen pintada y `globalCompositeOperation = "source-in"` rellenado con el color de la skin. Se construye una vez al activar la skin (o en `onload` si la imagen aún no estaba), se dibuja con el mismo `drawImage` por rect y se descarta al cambiar de skin y en `destroy()`. Conserva las formas con una paleta limitada (`retro`). No uses `ctx.filter` por frame ni tinte multiplicativo (los sprites oscuros caen bajo 3:1).
   - Mide el contraste real de cada sprite en el navegador (media de luminancia de los píxeles opacos). Si alguno queda < 3:1, aplica un `ctx.filter` por tipo desde la paleta (`spriteFilters`), nunca un color escrito en el motor.
 
 ## Paso 0 — Refactor de ROCAS al contrato (solo la primera vez)

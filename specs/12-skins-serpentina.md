@@ -1,6 +1,6 @@
 # SPEC 12 — Skins `clasico`, `neon` y `retro` para SERPENTINA
 
-> **Estado:** Aprobado.
+> **Estado:** Implementado.
 > **Depende de:** SPEC 09, SPEC 10
 > **Fecha:** 2026-12-02
 > **Objetivo:** Dar a SERPENTINA las tres skins del contrato de la SPEC 10: `clasico` (por defecto, serpiente blanca y fruta cuadrada, sin glow), `neon` (la paleta actual con las frutas pixel-art y glow) y `retro` (fósforo verde con scanlines, viñeta y frutas en silueta). Resuelve la estrategia para el sprite PNG de las frutas.
@@ -201,16 +201,34 @@ Con scanlines (×0.78) en `retro`: cuerpo 6.58:1 y cabeza 10.37:1 sobre el fondo
 
 Nota sobre sprites en `neon`: no se pudo calcular el contraste de las 22 frutas por falta de decodificador PNG en el entorno. Se mide en el paso 8 muestreando los píxeles del sprite en el navegador (mediana de luminancia por fruta frente al fondo `#000000`, umbral 3:1 con el glow `#e6e9ff` como respaldo).
 
+Medición del paso 8 (navegador, píxeles opacos de cada rect de `FRUIT_SPRITES` frente a `#000000`; media / mediana):
+
+| Fruta (`FruitName`) | Media | Mediana  |     | Fruta       | Media | Mediana |
+| ------------------- | ----- | -------- | --- | ----------- | ----- | ------- |
+| `banana`            | 5.73  | 5.29     |     | `pepper`    | 5.07  | 5.62    |
+| `orange`            | 11.34 | 13.09    |     | `kiwi`      | 7.19  | 5.29    |
+| `grape`             | 6.75  | 6.78     |     | `lemon`     | 6.06  | 6.17    |
+| `garlic`            | 3.02  | **2.78** |     | `peach`     | 8.73  | 9.46    |
+| `eggplant`          | 8.12  | 8.12     |     | `peanut`    | 13.63 | 13.60   |
+| `strawberry`        | 14.24 | 16.27    |     | `apple`     | 8.86  | 8.91    |
+| `cherry`            | 4.10  | 3.18     |     | `tomato`    | 8.71  | 9.05    |
+| `carrot`            | 5.74  | 4.85     |     | `berries`   | 7.48  | 7.97    |
+| `mushroom`          | 5.83  | 5.29     |     | `grapes2`   | 5.48  | 5.47    |
+| `broccoli`          | 8.56  | 8.90     |     | `pineapple` | 5.71  | 5.46    |
+| `watermelon`        | 10.11 | 7.11     |     | `melon`     | 7.28  | 7.19    |
+
+21 de 22 frutas cumplen ≥ 3:1 por mediana. `garlic` queda en 2.78:1 por mediana (3.02:1 por media) sin contar el glow `#e6e9ff`. **Decisión del usuario (2026-12-02):** se acepta tal cual. El glow `#e6e9ff` actúa como respaldo y por media cumple; `neon` conserva su aspecto actual sin fallback.
+
 Checklist de modo oscuro:
 
-| #   | Punto                             | `clasico`                                 | `neon`                                          | `retro`                        |
-| --- | --------------------------------- | ----------------------------------------- | ----------------------------------------------- | ------------------------------ |
-| 1   | Fondo ≤ 0.05 de luminancia        | ✅ 0.0000                                 | ✅ 0.0000                                       | ✅ 0.0020                      |
-| 2   | Texto ≥ 4.5:1                     | ✅ mín. 12.55                             | ✅ mín. 6.68                                    | ✅ mín. 10.60                  |
-| 3   | Elementos ≥ 3:1                   | ✅ mín. 8.03                              | ⚠️ cuerpo/cabeza ✅ 15.50; frutas por verificar | ✅ mín. 3.65 con viñeta        |
-| 4   | Distinción ≥ 1.3:1 solo por color | ✅ mín. 1.34                              | ✅ distintos matices + forma                    | ✅ por forma (fruta vs cabeza) |
-| 5   | Borde del canvas                  | ✅ enmarcado por `.crt`                   | ✅ igual                                        | ✅ igual                       |
-| 6   | Sin deslumbrar                    | ✅ sin rellenos grandes (celdas de 21 px) | ✅                                              | ✅                             |
+| #   | Punto                             | `clasico`                                 | `neon`                                                                             | `retro`                        |
+| --- | --------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------ |
+| 1   | Fondo ≤ 0.05 de luminancia        | ✅ 0.0000                                 | ✅ 0.0000                                                                          | ✅ 0.0020                      |
+| 2   | Texto ≥ 4.5:1                     | ✅ mín. 12.55                             | ✅ mín. 6.68                                                                       | ✅ mín. 10.60                  |
+| 3   | Elementos ≥ 3:1                   | ✅ mín. 8.03                              | ⚠️ cuerpo/cabeza ✅ 15.50; frutas 21/22; `garlic` aceptada con glow (ver medición) | ✅ mín. 3.65 con viñeta        |
+| 4   | Distinción ≥ 1.3:1 solo por color | ✅ mín. 1.34                              | ✅ distintos matices + forma                                                       | ✅ por forma (fruta vs cabeza) |
+| 5   | Borde del canvas                  | ✅ enmarcado por `.crt`                   | ✅ igual                                                                           | ✅ igual                       |
+| 6   | Sin deslumbrar                    | ✅ sin rellenos grandes (celdas de 21 px) | ✅                                                                                 | ✅                             |
 
 ### Estructura de archivos
 
@@ -258,23 +276,23 @@ Antes del paso 1, repasar la SPEC 10 y la sección "Skins" de `engine-contract.m
 
 ## Criterios de aceptación
 
-- [ ] `npm run lint`, `npx tsc --noEmit` y `npm run build` terminan sin errores.
-- [ ] `PALETTES` de snake tiene las mismas claves en las tres skins (`Record<SkinId, SnakePalette>`).
-- [ ] `lib/games/snake/` no contiene `COLORS`, glow constantes ni hex/`rgba(` fuera de `constants.ts`.
-- [ ] Primera visita a `/juegos/serpentina/jugar`: `CLÁSICO` (serpiente gris/blanca, fruta cuadrada verde, sin glow ni scanlines).
-- [ ] `NEÓN` se ve igual que la SERPENTINA actual (mismos hex, glow y frutas pixel-art).
-- [ ] `RETRO` muestra fósforo verde, frutas en silueta reconocibles, scanlines y viñeta, sin glow.
-- [ ] En las tres skins se ven con claridad título, subtítulo, teclas, controles, CTA, cuerpo, cabeza con ojos, fruta y cuadrícula.
-- [ ] Cambiar de skin jugando o en pausa no reinicia la partida ni mueve la fruta; repinta al instante.
-- [ ] Celdas, tick, puntos y colisiones son idénticos en las tres skins (el diff de `constants.ts` fuera de `PALETTES` y capa CRT es nulo).
-- [ ] La skin se guarda en `av_skin_serpentina` y se recupera; valor inválido o `localStorage` bloqueado = `CLÁSICO` sin errores.
-- [ ] El selector aparece en SERPENTINA y ROCAS, no en CAÍDA, BLOQUE BUSTER ni la arena simulada (salvo que la spec 11 lo cambie).
-- [ ] `components/game-player.tsx` y `engine-canvas.tsx` no contienen código específico de `snake`.
-- [ ] Checklist de modo oscuro verificada con los contrastes de esta spec; frutas de `neon` medidas (≥ 3:1) o con fallback aplicado.
-- [ ] `destroy()` libera atlas de siluetas y capa CRT; el motor no importa React.
-- [ ] `retro` se mantiene a ~60 fps.
-- [ ] `references/implemented-games.md` y `engine-contract.md` documentan las skins de SERPENTINA.
-- [ ] Sin errores ni avisos de hidratación en la consola.
+- [x] `npm run lint`, `npx tsc --noEmit` y `npm run build` terminan sin errores.
+- [x] `PALETTES` de snake tiene las mismas claves en las tres skins (`Record<SkinId, SnakePalette>`).
+- [x] `lib/games/snake/` no contiene `COLORS`, glow constantes ni hex/`rgba(` fuera de `constants.ts`.
+- [x] Primera visita a `/juegos/serpentina/jugar`: `CLÁSICO` (serpiente gris/blanca, fruta cuadrada verde, sin glow ni scanlines).
+- [x] `NEÓN` se ve igual que la SERPENTINA actual (mismos hex, glow y frutas pixel-art).
+- [x] `RETRO` muestra fósforo verde, frutas en silueta reconocibles, scanlines y viñeta, sin glow.
+- [x] En las tres skins se ven con claridad título, subtítulo, teclas, controles, CTA, cuerpo, cabeza con ojos, fruta y cuadrícula.
+- [x] Cambiar de skin jugando o en pausa no reinicia la partida ni mueve la fruta; repinta al instante.
+- [x] Celdas, tick, puntos y colisiones son idénticos en las tres skins (el diff de `constants.ts` fuera de `PALETTES` y capa CRT es nulo).
+- [x] La skin se guarda en `av_skin_serpentina` y se recupera; valor inválido o `localStorage` bloqueado = `CLÁSICO` sin errores.
+- [x] El selector aparece en SERPENTINA y ROCAS, no en CAÍDA, BLOQUE BUSTER ni la arena simulada (salvo que la spec 11 lo cambie).
+- [x] `components/game-player.tsx` y `engine-canvas.tsx` no contienen código específico de `snake`.
+- [x] Checklist de modo oscuro verificada con los contrastes de esta spec; frutas de `neon` medidas (≥ 3:1) o con fallback aplicado.
+- [x] `destroy()` libera atlas de siluetas y capa CRT; el motor no importa React.
+- [x] `retro` se mantiene a ~60 fps.
+- [x] `references/implemented-games.md` y `engine-contract.md` documentan las skins de SERPENTINA.
+- [x] Sin errores ni avisos de hidratación en la consola.
 
 ---
 

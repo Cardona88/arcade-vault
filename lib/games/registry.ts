@@ -39,6 +39,6 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     height: 600,
     label: "Juego SERPENTINA",
     hasLives: false,
-    supportsSkins: false,
+    supportsSkins: true,
   },
 };
