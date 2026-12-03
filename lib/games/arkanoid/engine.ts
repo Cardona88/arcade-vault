@@ -11,7 +11,6 @@ import {
   BALL_W,
   BASE_BALL_VX,
   BASE_BALL_VY,
-  COLORS,
   EXPLOSION_DURATION,
   EXPLOSION_FRAME_COUNT,
   H,
@@ -22,6 +21,7 @@ import {
   PADDLE_SPEED,
   PADDLE_W,
   PADDLE_Y,
+  PALETTES,
   POINTS_PER_BLOCK,
   START_LEVEL,
   START_LIVES,
@@ -32,7 +32,10 @@ import type { Ball, Block, Explosion, Rect } from "./entities";
 import { LEVELS } from "./levels";
 import { EXPLOSION_FRAMES, SPRITES } from "./sprites";
 import type { SpriteRect } from "./sprites";
-import type { EngineCallbacks, EngineInstance } from "../types";
+import { drawVectorBall, drawVectorBlock, drawVectorExplosion, drawVectorPaddle } from "./render";
+import { createCrtLayer } from "../crt-layer";
+import { DEFAULT_SKIN, isSkinId, type SkinId } from "../skins";
+import type { EngineCallbacks, EngineInstance, EngineOptions } from "../types";
 
 export type ArkanoidPhase = "loading" | "ready" | "playing" | "gameover";
 
@@ -43,8 +46,6 @@ const HUD_MARGIN = 14;
 const HUD_Y = 12;
 const LIFE_ICON = 16;
 const LIFE_GAP = 6;
-const TITLE_GLOW = 20;
-const CTA_GLOW = 10;
 
 const PAUSE_KEYS = new Set(["KeyP", "Escape"]);
 const MOVE_KEYS = new Set(["ArrowLeft", "ArrowRight"]);
@@ -59,6 +60,7 @@ const clamp = (v: number, min: number, max: number): number => Math.max(min, Mat
 export function createArkanoidGame(
   canvas: HTMLCanvasElement,
   callbacks: EngineCallbacks,
+  options: EngineOptions,
 ): EngineInstance {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("createArkanoidGame: el canvas no tiene contexto 2D");
@@ -89,6 +91,10 @@ export function createArkanoidGame(
   };
 
   // ── Estado de la instancia ────────────────────────────────────────────────
+  // Paleta activa: único origen de los colores del dibujo.
+  let palette = PALETTES[isSkinId(options.skin) ? options.skin : DEFAULT_SKIN];
+  // Capa CRT prerrenderizada; null si la paleta no la usa.
+  let crtLayer = createCrtLayer(W, H, palette);
   let phase: ArkanoidPhase = "loading";
   const paddle: Rect = { x: (W - PADDLE_W) / 2, y: PADDLE_Y, w: PADDLE_W, h: PADDLE_H };
   const ball: Ball = { x: 0, y: 0, w: BALL_W, h: BALL_H, vx: 0, vy: 0 };
@@ -106,6 +112,9 @@ export function createArkanoidGame(
   let lastStats: { score: number; lives: number; level: number } | null = null;
 
   const keys = new Set<string>();
+
+  /** Solo la skin con sprites necesita el spritesheet; las vectoriales no esperan. */
+  const waitingForSheet = (): boolean => palette.render === "sprites" && !sheetLoaded;
 
   // ── Stats y fin de partida ────────────────────────────────────────────────
   const emitStats = () => {
@@ -153,7 +162,7 @@ export function createArkanoidGame(
     gameOverEmitted = false;
     keys.clear();
     loadLevel(START_LEVEL);
-    phase = sheetLoaded ? "ready" : "loading";
+    phase = waitingForSheet() ? "loading" : "ready";
   };
 
   // ── Input ─────────────────────────────────────────────────────────────────
@@ -184,7 +193,7 @@ export function createArkanoidGame(
   };
 
   const onMouseMove = (e: MouseEvent) => {
-    if (paused || phase !== "playing") return;
+    if (paused || phase !== "playing" || waitingForSheet()) return;
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0) return;
     const mouseX = (e.clientX - rect.left) * (W / rect.width);
@@ -197,7 +206,8 @@ export function createArkanoidGame(
 
   // ── Update (misma secuencia que game.js) ──────────────────────────────────
   const update = (dt: number) => {
-    if (phase !== "playing") return;
+    // Si se cambia a `neon` jugando y el PNG aún no ha cargado, la partida espera.
+    if (phase !== "playing" || waitingForSheet()) return;
 
     // Paleta
     if (keys.has("ArrowLeft")) paddle.x = Math.max(0, paddle.x - PADDLE_SPEED * dt);
@@ -285,19 +295,52 @@ export function createArkanoidGame(
     ctx.drawImage(sheet, sp.sx, sp.sy, sp.sw, sp.sh, x, y, w, h);
   };
 
-  const drawScene = () => {
+  const explosionFrame = (exp: Explosion): number =>
+    Math.min(
+      Math.floor((exp.elapsed / EXPLOSION_DURATION) * EXPLOSION_FRAME_COUNT),
+      EXPLOSION_FRAME_COUNT - 1,
+    );
+
+  const drawSpriteScene = () => {
     for (const block of blocks) {
-      if (block.alive) drawSprite(SPRITES.blocks[block.color], block.x, block.y, block.w, block.h);
+      if (!block.alive) continue;
+      const filter = palette.spriteFilters[block.color];
+      if (filter) ctx.filter = filter;
+      drawSprite(SPRITES.blocks[block.color], block.x, block.y, block.w, block.h);
+      if (filter) ctx.filter = "none";
     }
     for (const exp of explosions) {
-      const frame = Math.min(
-        Math.floor((exp.elapsed / EXPLOSION_DURATION) * EXPLOSION_FRAME_COUNT),
-        EXPLOSION_FRAME_COUNT - 1,
-      );
-      drawSprite(EXPLOSION_FRAMES[exp.color][frame], exp.x, exp.y, exp.w, exp.h);
+      drawSprite(EXPLOSION_FRAMES[exp.color][explosionFrame(exp)], exp.x, exp.y, exp.w, exp.h);
+    }
+    // Glow solo en los dos elementos móviles: dos sombras por frame.
+    ctx.save();
+    if (palette.glow > 0) {
+      ctx.shadowColor = palette.title;
+      ctx.shadowBlur = palette.glow;
     }
     drawSprite(SPRITES.paddle, paddle.x, paddle.y, paddle.w, paddle.h);
     drawSprite(SPRITES.ball, ball.x, ball.y, ball.w, ball.h);
+    ctx.restore();
+  };
+
+  const drawVectorScene = () => {
+    const gap = palette.blockGap;
+    for (const block of blocks) {
+      if (!block.alive) continue;
+      const style = palette.blocks[block.color];
+      drawVectorBlock(ctx, style, block.x, block.y, block.w, block.h, gap);
+    }
+    for (const exp of explosions) {
+      const style = palette.blocks[exp.color];
+      drawVectorExplosion(ctx, style, exp.x, exp.y, exp.w, exp.h, explosionFrame(exp), gap);
+    }
+    drawVectorPaddle(ctx, palette.paddle, paddle.x, paddle.y, paddle.w, paddle.h);
+    drawVectorBall(ctx, palette.ball, ball.x, ball.y, ball.w);
+  };
+
+  const drawScene = () => {
+    if (palette.render === "sprites") drawSpriteScene();
+    else drawVectorScene();
   };
 
   // HUD del canvas (portado de game.js). Convive con el HUD React.
@@ -305,7 +348,7 @@ export function createArkanoidGame(
     ctx.save();
     ctx.font = `12px ${pixelFont}`;
     ctx.textBaseline = "top";
-    ctx.fillStyle = COLORS.hudText;
+    ctx.fillStyle = palette.hudText;
 
     ctx.textAlign = "left";
     ctx.fillText(`PUNTOS ${score}`, HUD_MARGIN, HUD_Y + 2);
@@ -315,7 +358,8 @@ export function createArkanoidGame(
 
     for (let i = 0; i < lives; i++) {
       const x = W - HUD_MARGIN - (lives - i) * (LIFE_ICON + LIFE_GAP) + LIFE_GAP;
-      drawSprite(SPRITES.ball, x, HUD_Y, LIFE_ICON, LIFE_ICON);
+      if (palette.render === "sprites") drawSprite(SPRITES.ball, x, HUD_Y, LIFE_ICON, LIFE_ICON);
+      else drawVectorBall(ctx, palette.ball, x, HUD_Y, LIFE_ICON);
     }
     ctx.restore();
   };
@@ -327,10 +371,10 @@ export function createArkanoidGame(
 
   const drawKey = (label: string, x: number, y: number): number => {
     const w = keyWidth(label);
-    ctx.strokeStyle = COLORS.title;
+    ctx.strokeStyle = palette.keyCap;
     ctx.lineWidth = 1.5;
     ctx.strokeRect(x, y - 13, w, 26);
-    ctx.fillStyle = COLORS.title;
+    ctx.fillStyle = palette.keyCap;
     ctx.textAlign = "center";
     ctx.fillText(label, x + w / 2, y + 1);
     return w;
@@ -343,14 +387,14 @@ export function createArkanoidGame(
     let x = W / 2 - 16 - total;
     for (const l of labels) x += drawKey(l, x, y) + gap;
 
-    ctx.fillStyle = COLORS.controls;
+    ctx.fillStyle = palette.controls;
     ctx.textAlign = "left";
     ctx.font = `10px ${pixelFont}`;
     ctx.fillText(action, W / 2 + 16, y + 1);
   };
 
   const drawStartScreen = () => {
-    ctx.fillStyle = COLORS.veil;
+    ctx.fillStyle = palette.veil;
     ctx.fillRect(0, 0, W, H);
 
     ctx.save();
@@ -358,14 +402,14 @@ export function createArkanoidGame(
     ctx.textAlign = "center";
 
     ctx.font = `44px ${pixelFont}`;
-    ctx.fillStyle = COLORS.title;
-    ctx.shadowColor = COLORS.title;
-    ctx.shadowBlur = TITLE_GLOW;
+    ctx.fillStyle = palette.title;
+    ctx.shadowColor = palette.title;
+    ctx.shadowBlur = palette.titleGlow;
     ctx.fillText("BLOQUE BUSTER", W / 2, 290);
     ctx.shadowBlur = 0;
 
     ctx.font = `10px ${pixelFont}`;
-    ctx.fillStyle = COLORS.controls;
+    ctx.fillStyle = palette.subtitle;
     ctx.fillText("ROMPE LOS 5 MUROS SIN PERDER LA PELOTA", W / 2, 334);
 
     drawControl(["RATÓN"], "MOVER PALETA", 388);
@@ -376,9 +420,9 @@ export function createArkanoidGame(
     if (Math.floor(performance.now() / 500) % 2 === 0) {
       ctx.font = `14px ${pixelFont}`;
       ctx.textAlign = "center";
-      ctx.fillStyle = COLORS.cta;
-      ctx.shadowColor = COLORS.cta;
-      ctx.shadowBlur = CTA_GLOW;
+      ctx.fillStyle = palette.cta;
+      ctx.shadowColor = palette.cta;
+      ctx.shadowBlur = palette.ctaGlow;
       ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 524);
     }
     ctx.restore();
@@ -390,36 +434,33 @@ export function createArkanoidGame(
     ctx.textBaseline = "middle";
     if (sheetError) {
       ctx.font = `14px ${pixelFont}`;
-      ctx.fillStyle = COLORS.cta;
+      ctx.fillStyle = palette.cta;
       ctx.fillText("ERROR AL CARGAR SPRITES", W / 2, H / 2 - 14);
       ctx.font = `10px ${pixelFont}`;
-      ctx.fillStyle = COLORS.controls;
+      ctx.fillStyle = palette.controls;
       ctx.fillText("RECARGA LA PÁGINA PARA REINTENTAR", W / 2, H / 2 + 18);
     } else {
       ctx.font = `14px ${pixelFont}`;
-      ctx.fillStyle = COLORS.controls;
+      ctx.fillStyle = palette.controls;
       ctx.fillText("CARGANDO…", W / 2, H / 2);
     }
     ctx.restore();
   };
 
   const draw = () => {
-    ctx.fillStyle = COLORS.background;
+    ctx.fillStyle = palette.background;
     ctx.fillRect(0, 0, W, H);
 
-    if (phase === "loading") {
+    if (phase === "loading" || waitingForSheet()) {
       drawLoadingScreen();
-      return;
+    } else {
+      drawScene();
+      if (phase === "ready") drawStartScreen();
+      else drawHUD();
     }
 
-    drawScene();
-
-    if (phase === "ready") {
-      drawStartScreen();
-      return;
-    }
-
-    drawHUD();
+    // Capa CRT encima de todo, incluido el HUD: un único drawImage por frame.
+    if (crtLayer) ctx.drawImage(crtLayer, 0, 0);
   };
 
   // ── Loop ──────────────────────────────────────────────────────────────────
@@ -466,6 +507,16 @@ export function createArkanoidGame(
       finish();
     },
 
+    setSkin(skin: SkinId) {
+      // Solo cambia la paleta: no toca puntos, vidas, nivel, bloques ni entidades.
+      palette = PALETTES[isSkinId(skin) ? skin : DEFAULT_SKIN];
+      crtLayer = createCrtLayer(W, H, palette);
+      // La pantalla de carga solo existe para la skin con sprites.
+      if (phase === "loading" && !waitingForSheet()) phase = "ready";
+      else if (phase === "ready" && waitingForSheet()) phase = "loading";
+      draw(); // repinta aunque el motor esté en pausa
+    },
+
     reset() {
       initGame();
       lastTime = null;
@@ -482,6 +533,7 @@ export function createArkanoidGame(
       canvas.removeEventListener("mousemove", onMouseMove);
       keys.clear();
       // Una carga tardía no debe tocar una instancia destruida.
+      crtLayer = null; // libera la capa CRT
       sheet.onload = null;
       sheet.onerror = null;
       sheet.removeAttribute("src");

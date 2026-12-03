@@ -111,6 +111,7 @@ Todo juego nuevo con motor sale con las tres skins de `lib/games/skins.ts`: `cla
 - `setSkin(skin)` valida con `isSkinId` (desconocido = `DEFAULT_SKIN`), cambia `palette`, reconstruye recursos visuales si hace falta (p. ej. una capa CRT prerrenderizada) y llama a `draw()` para repintar aunque esté en pausa. No toca fase, puntuación, entidades ni el loop.
 - Glow: `shadowBlur` solo si `palette.glow > 0`. Hitboxes, velocidades y puntos nunca dependen de la skin.
 - `registry.ts`: `supportsSkins: true`. `destroy()` libera los recursos de la skin.
+- Scanlines y viñeta: usa la capa compartida `createCrtLayer(W, H, palette)` de `lib/games/crt-layer.ts` (prerrenderizada; un `drawImage` al final de `draw()`). No la copies en el motor.
 - Convención de colores:
   - `clasico`: tinta clara sobre negro, sin glow, como el género original. Un único acento si el juego lo necesita.
   - `neon`: tokens del vault (`--cyan`, `--magenta`, `--yellow`, `--green`, `--ink`) con glow.
@@ -121,7 +122,12 @@ Todo juego nuevo con motor sale con las tres skins de `lib/games/skins.ts`: `cla
   - [ ] Elementos de juego ≥ 3:1.
   - [ ] Elementos distintos que solo se diferencian por color ≥ 1.3:1 entre sí (si no, que difieran en forma).
   - [ ] Sin rellenos grandes con luminancia > 0.7.
-- Juegos con sprites PNG: hace falta una estrategia por skin (hojas alternativas o tintado). Decídela en la spec.
+- Juegos con sprites PNG: hace falta una estrategia por skin. Decídela en la spec. Ejemplo de referencia, BLOQUE BUSTER (SPEC 11):
+  - La paleta tiene `render: "sprites" | "vector"`. `neon` conserva el spritesheet; `clasico` y `retro` dibujan con `fillRect` desde un `render.ts` de funciones puras (`drawVectorBlock`, `drawVectorBall`…). Las tres paletas tienen las mismas claves (las que no se leen llevan valores de relleno), sin `Partial` ni uniones.
+  - Glow solo en los elementos móviles (paleta y pelota): `shadowBlur` en decenas de sprites por frame es caro.
+  - Con pocos colores (`retro`), los tipos se distinguen por tono **y** patrón (sólido, rayas, puntos, contorno).
+  - Solo la skin con sprites espera a que cargue la imagen; las vectoriales se juegan sin ella. `setSkin` hacia la skin con sprites, con la imagen sin cargar, muestra "CARGANDO…".
+  - Mide el contraste real de cada sprite en el navegador (media de luminancia de los píxeles opacos). Si alguno queda < 3:1, aplica un `ctx.filter` por tipo desde la paleta (`spriteFilters`), nunca un color escrito en el motor.
 
 ## Paso 0 — Refactor de ROCAS al contrato (solo la primera vez)
 

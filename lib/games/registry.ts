@@ -31,7 +31,7 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     height: 600,
     label: "Juego BLOQUE BUSTER",
     hasLives: true,
-    supportsSkins: false,
+    supportsSkins: true,
   },
   snake: {
     create: createSnakeGame,
