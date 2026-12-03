@@ -9,7 +9,7 @@ _Actualizado: 02/12/2026._
 - **Juegos en la base de datos:** 8 (tabla `games`).
 - **Implementados con motor real:** 4 (ROCAS, CAÍDA, BLOQUE BUSTER y SERPENTINA).
 - **Con arena simulada (sin motor):** 4 (GLOTÓN, INVASORES, RANARIA y DUELO PIXEL).
-- **Con skins (`clasico`, `neon`, `retro`):** 1 (ROCAS). CAÍDA, BLOQUE BUSTER y SERPENTINA aún no tienen.
+- **Con skins (`clasico`, `neon`, `retro`):** 2 (ROCAS y BLOQUE BUSTER). CAÍDA y SERPENTINA aún no tienen.
 
 ## Juegos implementados (motor real en canvas)
 
@@ -17,7 +17,7 @@ _Actualizado: 02/12/2026._
 | ------------- | --------------- | -------------------- | --------- | ----- | --------------------------- | ---------------------------------------- | -------------- | ----------------- |
 | ROCAS         | `rocas`         | `asteroids`          | SHOOTER   | Sí    | clasico, neon, retro (SPEC 10) | `specs/05-juego-asteroides-rocas.md`     | 3              | 24 680            |
 | CAÍDA         | `caida`         | `tetris`             | PUZZLE    | No    | —                           | `specs/07-juego-tetris-caida.md`         | 2              | 1 164             |
-| BLOQUE BUSTER | `bloque-buster` | `arkanoid`           | ARCADE    | Sí    | —                           | `specs/08-juego-arkanoid-bloque-buster.md` | 2            | 2 080             |
+| BLOQUE BUSTER | `bloque-buster` | `arkanoid`           | ARCADE    | Sí    | clasico, neon, retro (SPEC 11) | `specs/08-juego-arkanoid-bloque-buster.md` | 2            | 2 080             |
 | SERPENTINA    | `serpentina`    | `snake`              | ARCADE    | No    | —                           | `specs/09-juego-snake-serpentina.md`     | 2              | 420               |
 
 ### ROCAS (asteroids)
@@ -36,7 +36,8 @@ _Actualizado: 02/12/2026._
 ### BLOQUE BUSTER (arkanoid)
 
 - **Descripción:** paleta y núcleo de plasma para destruir muros de bloques; cada nivel cambia la grilla.
-- **Código:** `lib/games/arkanoid/` (`constants.ts`, `entities.ts`, `engine.ts`, `levels.ts`, `sprites.ts`).
+- **Código:** `lib/games/arkanoid/` (`constants.ts`, `entities.ts`, `engine.ts`, `levels.ts`, `render.ts`, `sprites.ts`).
+- **Skins:** `clasico` (por defecto, vectorial: bloques planos de arcoíris con 2 px de separación, paleta gris y pelota cuadrada, sin glow), `neon` (el spritesheet de siempre con glow cian en paleta y pelota; el bloque gris lleva `brightness(1.2)` para llegar a 3:1) y `retro` (vectorial en dos tonos de fósforo verde; los 7 tipos de bloque se distinguen por tono y patrón: sólido, rayas, puntos o contorno; scanlines y viñeta). Clave `render` de la paleta: `sprites` o `vector` (`render.ts`). Solo `neon` espera al spritesheet. Guardado en `localStorage` (`av_skin_bloque-buster`). Spec: `specs/11-skins-bloque-buster.md`.
 - **Assets:** `public/games/arkanoid/` (`spritesheet-breakout.png`, `sounds/`).
 - **Referencia original:** `references/started-games/04-arkanoid`.
 
@@ -47,7 +48,7 @@ _Actualizado: 02/12/2026._
 - **Assets:** `public/games/snake/fruits.png`.
 - **Referencia original:** ninguna (creado a partir de una descripción).
 
-Todos los motores usan resolución interna 800×600 y se registran en `ENGINES` (`lib/games/registry.ts`). Solo `asteroids` tiene `supportsSkins: true`; los demás siguen con su paleta fija hasta tener su propia spec de skins.
+Todos los motores usan resolución interna 800×600 y se registran en `ENGINES` (`lib/games/registry.ts`). `asteroids` y `arkanoid` tienen `supportsSkins: true`; los demás siguen con su paleta fija hasta tener su propia spec de skins.
 
 ## Juegos pendientes (arena simulada)
 
