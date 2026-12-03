@@ -1,6 +1,6 @@
 # SPEC 12 — Skins `clasico`, `neon` y `retro` para SERPENTINA
 
-> **Estado:** Borrador.
+> **Estado:** Aprobado.
 > **Depende de:** SPEC 09, SPEC 10
 > **Fecha:** 2026-12-02
 > **Objetivo:** Dar a SERPENTINA las tres skins del contrato de la SPEC 10: `clasico` (por defecto, serpiente blanca y fruta cuadrada, sin glow), `neon` (la paleta actual con las frutas pixel-art y glow) y `retro` (fósforo verde con scanlines, viñeta y frutas en silueta). Resuelve la estrategia para el sprite PNG de las frutas.
