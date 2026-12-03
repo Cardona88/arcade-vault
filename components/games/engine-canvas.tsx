@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef } from "react";
+import type { SkinId } from "@/lib/games/skins";
 import type {
   EngineCallbacks,
   EngineDefinition,
@@ -16,6 +17,7 @@ export interface EngineCanvasHandle {
 export function EngineCanvas({
   engine,
   paused,
+  skin,
   onStats,
   onGameOver,
   onPauseRequest,
@@ -23,6 +25,7 @@ export function EngineCanvas({
 }: {
   engine: EngineDefinition;
   paused: boolean;
+  skin: SkinId;
   onStats: (stats: EngineStats) => void;
   onGameOver: (finalScore: number) => void;
   onPauseRequest: () => void;
@@ -34,20 +37,27 @@ export function EngineCanvas({
   const callbacksRef = useRef<EngineCallbacks>({ onStats, onGameOver, onPauseRequest });
   // Estado de pausa más reciente, para aplicarlo si el motor se recrea.
   const pausedRef = useRef(paused);
+  // Skin más reciente, para crear el motor con ella sin recrearlo al cambiarla.
+  const skinRef = useRef(skin);
 
   useEffect(() => {
     callbacksRef.current = { onStats, onGameOver, onPauseRequest };
     pausedRef.current = paused;
+    skinRef.current = skin;
   });
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const game = engine.create(canvas, {
-      onStats: (s) => callbacksRef.current.onStats(s),
-      onGameOver: (n) => callbacksRef.current.onGameOver(n),
-      onPauseRequest: () => callbacksRef.current.onPauseRequest(),
-    });
+    const game = engine.create(
+      canvas,
+      {
+        onStats: (s) => callbacksRef.current.onStats(s),
+        onGameOver: (n) => callbacksRef.current.onGameOver(n),
+        onPauseRequest: () => callbacksRef.current.onPauseRequest(),
+      },
+      { skin: skinRef.current },
+    );
     game.setPaused(pausedRef.current);
     gameRef.current = game;
     return () => {
@@ -59,6 +69,10 @@ export function EngineCanvas({
   useEffect(() => {
     gameRef.current?.setPaused(paused);
   }, [paused]);
+
+  useEffect(() => {
+    gameRef.current?.setSkin?.(skin);
+  }, [skin]);
 
   useImperativeHandle(
     ref,

@@ -7,25 +7,31 @@
 
 import {
   ASTEROID_PARTICLES_PER_SIZE,
-  COLORS,
   FIRST_LEVEL_ASTEROIDS,
-  GLOW_BLUR,
   H,
   LEVEL_BASE_ASTEROIDS,
   MAX_DT,
+  PALETTES,
   POINTS,
   POWERUP_DROP_CHANCE,
   POWERUP_DURATION,
   POWERUP_GUARANTEED_KILLS,
   RESPAWN_DELAY,
+  SCANLINE_COLOR,
+  SCANLINE_PERIOD,
   SHIP_EXPLOSION_PARTICLES,
   SPAWN_SAFE_DIST,
   START_LEVEL,
   START_LIVES,
+  VIGNETTE_CLEAR,
+  VIGNETTE_EDGE,
+  VIGNETTE_INNER,
   W,
+  type AsteroidsPalette,
 } from "./constants";
-import { Asteroid, Bullet, Particle, PowerUp, Ship, dist, rand } from "./entities";
-import type { EngineCallbacks, EngineInstance, EngineStats } from "../types";
+import { Asteroid, Bullet, Particle, PowerUp, Ship, applyGlow, dist, rand } from "./entities";
+import { DEFAULT_SKIN, isSkinId, type SkinId } from "../skins";
+import type { EngineCallbacks, EngineInstance, EngineOptions, EngineStats } from "../types";
 
 export type AsteroidsPhase = "ready" | "playing" | "dead" | "gameover";
 
@@ -34,6 +40,35 @@ const IGNORED_TARGETS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
 const FALLBACK_PIXEL_FONT = "monospace";
 
+/**
+ * Prerrenderiza la capa CRT (scanlines y viñeta) en un canvas fuera de pantalla.
+ * Devuelve null si la paleta no pide ninguna de las dos.
+ */
+function buildCrtLayer(palette: AsteroidsPalette): HTMLCanvasElement | null {
+  if (!palette.scanlines && !palette.vignette) return null;
+  const layer = document.createElement("canvas");
+  layer.width = W;
+  layer.height = H;
+  const lctx = layer.getContext("2d");
+  if (!lctx) return null;
+
+  if (palette.scanlines) {
+    lctx.fillStyle = SCANLINE_COLOR;
+    for (let y = 0; y < H; y += SCANLINE_PERIOD) lctx.fillRect(0, y, W, 1);
+  }
+
+  if (palette.vignette) {
+    const outer = Math.hypot(W / 2, H / 2);
+    const g = lctx.createRadialGradient(W / 2, H / 2, outer * VIGNETTE_INNER, W / 2, H / 2, outer);
+    g.addColorStop(0, VIGNETTE_CLEAR);
+    g.addColorStop(1, VIGNETTE_EDGE);
+    lctx.fillStyle = g;
+    lctx.fillRect(0, 0, W, H);
+  }
+
+  return layer;
+}
+
 function isFormTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && IGNORED_TARGETS.has(target.tagName);
 }
@@ -41,6 +76,7 @@ function isFormTarget(target: EventTarget | null): boolean {
 export function createAsteroidsGame(
   canvas: HTMLCanvasElement,
   callbacks: EngineCallbacks,
+  options: EngineOptions,
 ): EngineInstance {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("createAsteroidsGame: el canvas no tiene contexto 2D");
@@ -53,6 +89,10 @@ export function createAsteroidsGame(
     getComputedStyle(canvas).getPropertyValue("--pixel").trim() || FALLBACK_PIXEL_FONT;
 
   // ── Estado de la instancia ────────────────────────────────────────────────
+  // Paleta activa: único origen de los colores del dibujo.
+  let palette = PALETTES[isSkinId(options.skin) ? options.skin : DEFAULT_SKIN];
+  // Capa CRT prerrenderizada; null si la paleta no la usa.
+  let crtLayer = buildCrtLayer(palette);
   let phase: AsteroidsPhase = "ready";
   let ship = new Ship();
   let bullets: Bullet[] = [];
@@ -72,8 +112,7 @@ export function createAsteroidsGame(
   let rafId: number | null = null;
   let lastTime: number | null = null;
   // Última emisión, para avisar solo cuando algún valor cambia.
-  let lastStats: { score: number; lives: number; level: number; tripleShot: number } | null =
-    null;
+  let lastStats: { score: number; lives: number; level: number; tripleShot: number } | null = null;
 
   const keys = new Set<string>();
   const justPressed = new Set<string>();
@@ -303,10 +342,10 @@ export function createAsteroidsGame(
 
   const drawKey = (label: string, x: number, y: number): number => {
     const w = keyWidth(label);
-    ctx.strokeStyle = COLORS.ship;
+    ctx.strokeStyle = palette.keyCap;
     ctx.lineWidth = 1.5;
     ctx.strokeRect(x, y - 13, w, 26);
-    ctx.fillStyle = COLORS.ship;
+    ctx.fillStyle = palette.keyCap;
     ctx.textAlign = "center";
     ctx.fillText(label, x + w / 2, y + 1);
     return w;
@@ -319,7 +358,7 @@ export function createAsteroidsGame(
     let x = W / 2 - 16 - total;
     for (const l of labels) x += drawKey(l, x, y) + gap;
 
-    ctx.fillStyle = COLORS.particle;
+    ctx.fillStyle = palette.textDim;
     ctx.textAlign = "left";
     ctx.font = `10px ${pixelFont}`;
     ctx.fillText(action, W / 2 + 16, y + 1);
@@ -327,7 +366,7 @@ export function createAsteroidsGame(
 
   const drawStartScreen = () => {
     // Velo sobre los asteroides de fondo
-    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.fillStyle = palette.veil;
     ctx.fillRect(0, 0, W, H);
 
     ctx.save();
@@ -336,14 +375,13 @@ export function createAsteroidsGame(
 
     // Título
     ctx.font = `56px ${pixelFont}`;
-    ctx.fillStyle = COLORS.ship;
-    ctx.shadowColor = COLORS.ship;
-    ctx.shadowBlur = GLOW_BLUR * 2;
+    ctx.fillStyle = palette.title;
+    applyGlow(ctx, palette.title, palette.titleGlow);
     ctx.fillText("ROCAS", W / 2, 150);
     ctx.shadowBlur = 0;
 
     ctx.font = `11px ${pixelFont}`;
-    ctx.fillStyle = COLORS.asteroid;
+    ctx.fillStyle = palette.asteroid;
     ctx.fillText("PULVERIZA ASTEROIDES EN GRAVEDAD CERO", W / 2, 205);
 
     // Controles
@@ -356,9 +394,8 @@ export function createAsteroidsGame(
     if (Math.floor(performance.now() / 500) % 2 === 0) {
       ctx.textAlign = "center";
       ctx.font = `14px ${pixelFont}`;
-      ctx.fillStyle = COLORS.bullet;
-      ctx.shadowColor = COLORS.bullet;
-      ctx.shadowBlur = GLOW_BLUR;
+      ctx.fillStyle = palette.bullet;
+      applyGlow(ctx, palette.bullet, palette.glow);
       ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 480);
     }
 
@@ -371,7 +408,7 @@ export function createAsteroidsGame(
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(-Math.PI / 2);
-    ctx.strokeStyle = COLORS.ship;
+    ctx.strokeStyle = palette.ship;
     ctx.lineWidth = 1.2;
     ctx.lineJoin = "round";
     ctx.beginPath();
@@ -388,7 +425,7 @@ export function createAsteroidsGame(
     ctx.save();
     ctx.font = `12px ${pixelFont}`;
     ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = COLORS.particle;
+    ctx.fillStyle = palette.text;
 
     ctx.textAlign = "left";
     ctx.fillText(`SCORE  ${score}`, 14, 26);
@@ -400,29 +437,35 @@ export function createAsteroidsGame(
 
     if (ship.tripleShot > 0) {
       ctx.textAlign = "left";
-      ctx.fillStyle = COLORS.powerUp;
+      ctx.fillStyle = palette.powerUp;
       ctx.fillText(`3x  ${ship.tripleShot.toFixed(1)}s`, 14, 46);
     }
     ctx.restore();
   };
 
-  const draw = () => {
-    ctx.fillStyle = COLORS.background;
+  const drawScene = () => {
+    ctx.fillStyle = palette.background;
     ctx.fillRect(0, 0, W, H);
 
-    particles.forEach((p) => p.draw(ctx));
-    asteroids.forEach((a) => a.draw(ctx));
+    particles.forEach((p) => p.draw(ctx, palette));
+    asteroids.forEach((a) => a.draw(ctx, palette));
 
     if (phase === "ready") {
       drawStartScreen();
       return;
     }
 
-    powerUps.forEach((p) => p.draw(ctx));
-    bullets.forEach((b) => b.draw(ctx));
-    ship.draw(ctx);
+    powerUps.forEach((p) => p.draw(ctx, palette));
+    bullets.forEach((b) => b.draw(ctx, palette));
+    ship.draw(ctx, palette);
 
     drawHUD();
+  };
+
+  const draw = () => {
+    drawScene();
+    // Capa CRT encima de todo, incluido el HUD: un único drawImage por frame.
+    if (crtLayer) ctx.drawImage(crtLayer, 0, 0);
   };
 
   // ── Loop ──────────────────────────────────────────────────────────────────
@@ -461,6 +504,13 @@ export function createAsteroidsGame(
       emitGameOver();
     },
 
+    setSkin(skin: SkinId) {
+      // Solo cambia la paleta: no toca fase, puntuación, entidades ni el loop.
+      palette = PALETTES[isSkinId(skin) ? skin : DEFAULT_SKIN];
+      crtLayer = buildCrtLayer(palette);
+      draw(); // repinta aunque el motor esté en pausa
+    },
+
     reset() {
       initGame("ready");
       lastTime = null;
@@ -476,6 +526,7 @@ export function createAsteroidsGame(
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       clearInput();
+      crtLayer = null; // libera la capa CRT
     },
   };
 }

@@ -6,6 +6,7 @@ import type { Game } from "@/lib/data";
 import { useSession } from "@/components/session-provider";
 import { EngineCanvas, type EngineCanvasHandle } from "@/components/games/engine-canvas";
 import { ENGINES } from "@/lib/games/registry";
+import { DEFAULT_SKIN, SKINS, isSkinId, skinStorageKey, type SkinId } from "@/lib/games/skins";
 import type { EngineStatExtra, EngineStats } from "@/lib/games/types";
 import { submitScore } from "@/app/juegos/[id]/jugar/actions";
 
@@ -33,10 +34,14 @@ export function GamePlayer({ game }: { game: Game }) {
   const [engineLevel, setEngineLevel] = useState(1);
   const [extras, setExtras] = useState<EngineStatExtra[]>([]);
   const engineRef = useRef<EngineCanvasHandle>(null);
+  // Skin del motor. Empieza en DEFAULT_SKIN (igual en SSR e hidratación) y
+  // tras montar se recupera la guardada para este juego.
+  const [skin, setSkin] = useState<SkinId>(DEFAULT_SKIN);
 
   const engine = game.engine ? ENGINES[game.engine] : null;
   const hasEngine = engine !== null;
   const showLives = engine?.hasLives ?? true;
+  const showSkins = engine?.supportsSkins ?? false;
 
   // Nombre editable en el modal; mientras no se edite, sigue a la sesión.
   const name = nameInput ?? user?.name ?? "INVITADO";
@@ -47,12 +52,30 @@ export function GamePlayer({ game }: { game: Game }) {
   useEffect(() => {
     if (hasEngine || over || paused) return;
     // El azar vive solo dentro del intervalo, nunca en el render.
-    const t = setInterval(
-      () => setScore((s) => s + Math.floor(10 + Math.random() * 90)),
-      220,
-    );
+    const t = setInterval(() => setScore((s) => s + Math.floor(10 + Math.random() * 90)), 220);
     return () => clearInterval(t);
   }, [hasEngine, over, paused]);
+
+  useEffect(() => {
+    if (!showSkins) return;
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(skinStorageKey(game.id));
+    } catch {
+      // localStorage bloqueado: la skin funciona solo en memoria.
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lectura única de localStorage tras montar, para no romper la hidratación
+    if (isSkinId(saved)) setSkin(saved);
+  }, [showSkins, game.id]);
+
+  const chooseSkin = (next: SkinId) => {
+    setSkin(next);
+    try {
+      localStorage.setItem(skinStorageKey(game.id), next);
+    } catch {
+      // localStorage bloqueado o sin cuota: no se persiste.
+    }
+  };
 
   const onStats = (stats: EngineStats) => {
     setScore(stats.score);
@@ -117,19 +140,14 @@ export function GamePlayer({ game }: { game: Game }) {
           </div>
           <div className="hud-stat lives">
             <div className="l">Vidas</div>
-            <div className="v">
-              {(showLives && "♥ ".repeat(lives).trim()) || "—"}
-            </div>
+            <div className="v">{(showLives && "♥ ".repeat(lives).trim()) || "—"}</div>
           </div>
           <div className="hud-stat level">
             <div className="l">Nivel</div>
             <div className="v">{String(level).padStart(2, "0")}</div>
           </div>
           {extras.map((x) => (
-            <div
-              key={x.key}
-              className={x.key === "triple" ? "hud-stat triple" : "hud-stat"}
-            >
+            <div key={x.key} className={x.key === "triple" ? "hud-stat triple" : "hud-stat"}>
               <div className="l">{x.label}</div>
               <div className="v">{x.value}</div>
             </div>
@@ -170,6 +188,7 @@ export function GamePlayer({ game }: { game: Game }) {
               ref={engineRef}
               engine={engine}
               paused={paused}
+              skin={skin}
               onStats={onStats}
               onGameOver={onGameOver}
               onPauseRequest={onPauseRequest}
@@ -184,10 +203,7 @@ export function GamePlayer({ game }: { game: Game }) {
             </div>
           )}
           {paused && (
-            <div
-              className="crt-content"
-              style={{ background: "rgba(0,0,0,0.6)", zIndex: 5 }}
-            >
+            <div className="crt-content" style={{ background: "rgba(0,0,0,0.6)", zIndex: 5 }}>
               <div>
                 <div className="pixel neon-yellow" style={{ fontSize: 22 }}>
                   EN PAUSA
@@ -214,6 +230,30 @@ export function GamePlayer({ game }: { game: Game }) {
         </div>
       </div>
 
+      {showSkins && (
+        <div className="skin-picker" role="group" aria-label="Skin del juego">
+          <span className="skin-picker-label">MODO DE PANTALLA</span>
+          <div className="skin-picker-options">
+            {SKINS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={`skin-opt skin-${s.id}`}
+                aria-pressed={skin === s.id}
+                onClick={(e) => {
+                  chooseSkin(s.id);
+                  // Sin foco, Espacio no vuelve a activar la opción mientras se juega.
+                  e.currentTarget.blur();
+                }}
+              >
+                <span className="skin-swatch" aria-hidden="true" />
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {over && (
         <div className="modal-bd">
           <div className="modal">
@@ -230,12 +270,7 @@ export function GamePlayer({ game }: { game: Game }) {
                     maxLength={10}
                     disabled={saving}
                   />
-                  <button
-                    type="button"
-                    className="btn yellow"
-                    onClick={save}
-                    disabled={saving}
-                  >
+                  <button type="button" className="btn yellow" onClick={save} disabled={saving}>
                     {saving ? "GUARDANDO..." : "GUARDAR PUNTUACIÓN"}
                   </button>
                 </div>
