@@ -33,7 +33,8 @@ import { LEVELS } from "./levels";
 import { EXPLOSION_FRAMES, SPRITES } from "./sprites";
 import type { SpriteRect } from "./sprites";
 import { drawVectorBall, drawVectorBlock, drawVectorExplosion, drawVectorPaddle } from "./render";
-import { DEFAULT_SKIN, isSkinId } from "../skins";
+import { createCrtLayer } from "../crt-layer";
+import { DEFAULT_SKIN, isSkinId, type SkinId } from "../skins";
 import type { EngineCallbacks, EngineInstance, EngineOptions } from "../types";
 
 export type ArkanoidPhase = "loading" | "ready" | "playing" | "gameover";
@@ -91,7 +92,9 @@ export function createArkanoidGame(
 
   // ── Estado de la instancia ────────────────────────────────────────────────
   // Paleta activa: único origen de los colores del dibujo.
-  const palette = PALETTES[isSkinId(options.skin) ? options.skin : DEFAULT_SKIN];
+  let palette = PALETTES[isSkinId(options.skin) ? options.skin : DEFAULT_SKIN];
+  // Capa CRT prerrenderizada; null si la paleta no la usa.
+  let crtLayer = createCrtLayer(W, H, palette);
   let phase: ArkanoidPhase = "loading";
   const paddle: Rect = { x: (W - PADDLE_W) / 2, y: PADDLE_Y, w: PADDLE_W, h: PADDLE_H };
   const ball: Ball = { x: 0, y: 0, w: BALL_W, h: BALL_H, vx: 0, vy: 0 };
@@ -109,6 +112,9 @@ export function createArkanoidGame(
   let lastStats: { score: number; lives: number; level: number } | null = null;
 
   const keys = new Set<string>();
+
+  /** Solo la skin con sprites necesita el spritesheet; las vectoriales no esperan. */
+  const waitingForSheet = (): boolean => palette.render === "sprites" && !sheetLoaded;
 
   // ── Stats y fin de partida ────────────────────────────────────────────────
   const emitStats = () => {
@@ -156,7 +162,7 @@ export function createArkanoidGame(
     gameOverEmitted = false;
     keys.clear();
     loadLevel(START_LEVEL);
-    phase = sheetLoaded ? "ready" : "loading";
+    phase = waitingForSheet() ? "loading" : "ready";
   };
 
   // ── Input ─────────────────────────────────────────────────────────────────
@@ -187,7 +193,7 @@ export function createArkanoidGame(
   };
 
   const onMouseMove = (e: MouseEvent) => {
-    if (paused || phase !== "playing") return;
+    if (paused || phase !== "playing" || waitingForSheet()) return;
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0) return;
     const mouseX = (e.clientX - rect.left) * (W / rect.width);
@@ -200,7 +206,8 @@ export function createArkanoidGame(
 
   // ── Update (misma secuencia que game.js) ──────────────────────────────────
   const update = (dt: number) => {
-    if (phase !== "playing") return;
+    // Si se cambia a `neon` jugando y el PNG aún no ha cargado, la partida espera.
+    if (phase !== "playing" || waitingForSheet()) return;
 
     // Paleta
     if (keys.has("ArrowLeft")) paddle.x = Math.max(0, paddle.x - PADDLE_SPEED * dt);
@@ -440,19 +447,16 @@ export function createArkanoidGame(
     ctx.fillStyle = palette.background;
     ctx.fillRect(0, 0, W, H);
 
-    if (phase === "loading") {
+    if (phase === "loading" || waitingForSheet()) {
       drawLoadingScreen();
-      return;
+    } else {
+      drawScene();
+      if (phase === "ready") drawStartScreen();
+      else drawHUD();
     }
 
-    drawScene();
-
-    if (phase === "ready") {
-      drawStartScreen();
-      return;
-    }
-
-    drawHUD();
+    // Capa CRT encima de todo, incluido el HUD: un único drawImage por frame.
+    if (crtLayer) ctx.drawImage(crtLayer, 0, 0);
   };
 
   // ── Loop ──────────────────────────────────────────────────────────────────
@@ -499,6 +503,16 @@ export function createArkanoidGame(
       finish();
     },
 
+    setSkin(skin: SkinId) {
+      // Solo cambia la paleta: no toca puntos, vidas, nivel, bloques ni entidades.
+      palette = PALETTES[isSkinId(skin) ? skin : DEFAULT_SKIN];
+      crtLayer = createCrtLayer(W, H, palette);
+      // La pantalla de carga solo existe para la skin con sprites.
+      if (phase === "loading" && !waitingForSheet()) phase = "ready";
+      else if (phase === "ready" && waitingForSheet()) phase = "loading";
+      draw(); // repinta aunque el motor esté en pausa
+    },
+
     reset() {
       initGame();
       lastTime = null;
@@ -515,6 +529,7 @@ export function createArkanoidGame(
       canvas.removeEventListener("mousemove", onMouseMove);
       keys.clear();
       // Una carga tardía no debe tocar una instancia destruida.
+      crtLayer = null; // libera la capa CRT
       sheet.onload = null;
       sheet.onerror = null;
       sheet.removeAttribute("src");
