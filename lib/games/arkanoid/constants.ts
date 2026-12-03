@@ -76,6 +76,9 @@ export interface ArkanoidPalette {
   paddle: string;
   ball: string; // pelota (cuadrada) y vidas del HUD
   blockGap: number; // px de separación visual entre bloques; la hitbox no cambia
+  // Solo se lee con render === "sprites": ctx.filter por tipo de bloque para
+  // subir a ≥ 3:1 los sprites que no llegan (medido en el paso 8 de la SPEC 11).
+  spriteFilters: Partial<Record<BlockColor, string>>;
   // Efectos:
   glow: number; // shadowBlur de paleta y pelota con render "sprites"; 0 = sin glow
   titleGlow: number;
@@ -112,6 +115,7 @@ export const PALETTES: Record<SkinId, ArkanoidPalette> = {
     paddle: "#d8d8d8",
     ball: "#ffffff",
     blockGap: 2,
+    spriteFilters: {},
     glow: 0,
     titleGlow: 0,
     ctaGlow: 0,
@@ -133,6 +137,7 @@ export const PALETTES: Record<SkinId, ArkanoidPalette> = {
     paddle: "#d8d8d8",
     ball: "#ffffff",
     blockGap: 2,
+    spriteFilters: { gray: "brightness(1.2)" }, // 2.90:1 → 3.80:1
     glow: 10,
     titleGlow: 20,
     ctaGlow: 10,
@@ -161,6 +166,7 @@ export const PALETTES: Record<SkinId, ArkanoidPalette> = {
     paddle: PHOSPHOR_BRIGHT,
     ball: PHOSPHOR_BRIGHT,
     blockGap: 2,
+    spriteFilters: {},
     glow: 0,
     titleGlow: 0,
     ctaGlow: 0,

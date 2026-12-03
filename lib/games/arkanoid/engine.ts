@@ -303,7 +303,11 @@ export function createArkanoidGame(
 
   const drawSpriteScene = () => {
     for (const block of blocks) {
-      if (block.alive) drawSprite(SPRITES.blocks[block.color], block.x, block.y, block.w, block.h);
+      if (!block.alive) continue;
+      const filter = palette.spriteFilters[block.color];
+      if (filter) ctx.filter = filter;
+      drawSprite(SPRITES.blocks[block.color], block.x, block.y, block.w, block.h);
+      if (filter) ctx.filter = "none";
     }
     for (const exp of explosions) {
       drawSprite(EXPLOSION_FRAMES[exp.color][explosionFrame(exp)], exp.x, exp.y, exp.w, exp.h);

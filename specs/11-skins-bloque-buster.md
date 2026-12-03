@@ -96,6 +96,7 @@ export interface ArkanoidPalette {
   paddle: string;
   ball: string; // pelota (cuadrada) y vidas del HUD
   blockGap: number; // px de separación entre bloques (el bloque se dibuja recortado, la hitbox no cambia)
+  spriteFilters: Partial<Record<BlockColor, string>>; // solo con "sprites": ctx.filter por tipo (paso 8)
   // Efectos:
   glow: number; // shadowBlur de paleta y pelota con render "sprites"; 0 = sin glow
   titleGlow: number;
@@ -221,19 +222,19 @@ Calculados con Node (luminancia relativa), sin escribir archivos en el repo.
 
 Elementos de juego sobre el fondo (umbral ≥ 3):
 
-| Elemento                   | `clasico`         | `neon`                        | `retro`           |
-| -------------------------- | ----------------- | ----------------------------- | ----------------- |
-| Bloque rojo                | 4.86              | sprite, a medir (ver riesgos) | 17.23 (`#b6ffb0`) |
-| Bloque naranja (`hotpink`) | 10.32             | sprite                        | 17.23             |
-| Bloque amarillo            | 13.75             | sprite                        | 10.60 (`#46d65a`) |
-| Bloque verde               | 4.13              | sprite                        | 10.60             |
-| Bloque azul (`cyan`)       | 4.57              | sprite                        | 17.23             |
-| Bloque violeta (`magenta`) | 6.43              | sprite                        | 10.60             |
-| Bloque gris                | 10.59             | sprite                        | 10.60 (contorno)  |
-| Paleta                     | 14.73 (`#d8d8d8`) | sprite metálico claro + glow  | 17.23             |
-| Pelota                     | 21.00             | sprite claro + glow           | 17.23             |
+| Elemento                   | `clasico`         | `neon`                                    | `retro`           |
+| -------------------------- | ----------------- | ----------------------------------------- | ----------------- |
+| Bloque rojo                | 4.86              | 3.61                                      | 17.23 (`#b6ffb0`) |
+| Bloque naranja (`hotpink`) | 10.32             | 6.73                                      | 17.23             |
+| Bloque amarillo            | 13.75             | 9.32                                      | 10.60 (`#46d65a`) |
+| Bloque verde               | 4.13              | 7.35                                      | 10.60             |
+| Bloque azul (`cyan`)       | 4.57              | 8.97                                      | 17.23             |
+| Bloque violeta (`magenta`) | 6.43              | 3.08                                      | 10.60             |
+| Bloque gris                | 10.59             | 3.80 (2.90 sin filtro; `brightness(1.2)`) | 10.60 (contorno)  |
+| Paleta                     | 14.73 (`#d8d8d8`) | 10.86 + glow                              | 17.23             |
+| Pelota                     | 21.00             | 9.29 + glow                               | 17.23             |
 
-Estimación del sprite `neon`: el spritesheet usa bloques saturados y claros; el más oscuro, el rojo, queda cerca de 4:1. Se mide con un muestreo de píxeles en el paso 8 (no es posible desde esta auditoría sin herramientas de imagen); si algún bloque quedase < 3:1, se aplica `ctx.filter = "brightness(1.2)"` solo a ese color o se pasa ese tipo a vectorial en `neon`.
+Medición del sprite `neon` (paso 8, en el navegador): luminancia relativa media de los píxeles opacos de cada sprite del spritesheet, contra el fondo `#000000`. El gris quedaba en 2.90:1, así que la paleta `neon` le aplica `ctx.filter = "brightness(1.2)"` (clave `spriteFilters`), que lo sube a 3.80:1. El violeta (3.08:1) y el rojo (3.61:1) cumplen sin ajuste. Las explosiones grises usan los frames del rojo.
 
 Textos (umbral ≥ 4.5):
 
@@ -267,14 +268,14 @@ Retro con scanlines (fila oscurecida ×0.78): tono medio 6.58:1 y brillante 10.3
 
 Checklist de modo oscuro:
 
-| #   | Punto                                      | `clasico`                             | `neon`                                 | `retro`                                                |
-| --- | ------------------------------------------ | ------------------------------------- | -------------------------------------- | ------------------------------------------------------ |
-| 1   | Fondo ≤ 0.05 de luminancia                 | ✅ 0.0000                             | ✅ 0.0000                              | ✅ 0.0020                                              |
-| 2   | Texto ≥ 4.5:1                              | ✅ mín. 12.55                         | ✅ mín. 6.68                           | ✅ mín. 10.60                                          |
-| 3   | Elementos ≥ 3:1                            | ✅ mín. 4.13 (verde)                  | ⚠️ pendiente de medir sprites (paso 8) | ✅ mín. 3.09 (patrón); 10.60 en el borde               |
-| 4   | Distinción ≥ 1.3:1 solo por color          | ✅ mín. 1.33                          | ✅ sprites con color propio            | ✅ por tono y patrón                                   |
-| 5   | Borde del canvas                           | ✅ enmarcado por `.crt` (SPEC 10)     | ✅ igual                               | ✅ igual                                               |
-| 6   | Sin deslumbrar (relleno grande lum. ≤ 0.7) | ✅ máx. 0.637 (amarillo); paleta 0.69 | ✅ sprites                             | ⚠️ `#b6ffb0` (lum. 0.846) en bloques sólidos: ver nota |
+| #   | Punto                                      | `clasico`                             | `neon`                                       | `retro`                                                |
+| --- | ------------------------------------------ | ------------------------------------- | -------------------------------------------- | ------------------------------------------------------ |
+| 1   | Fondo ≤ 0.05 de luminancia                 | ✅ 0.0000                             | ✅ 0.0000                                    | ✅ 0.0020                                              |
+| 2   | Texto ≥ 4.5:1                              | ✅ mín. 12.55                         | ✅ mín. 6.68                                 | ✅ mín. 10.60                                          |
+| 3   | Elementos ≥ 3:1                            | ✅ mín. 4.13 (verde)                  | ✅ mín. 3.08 (violeta); gris 3.80 con filtro | ✅ mín. 3.09 (patrón); 10.60 en el borde               |
+| 4   | Distinción ≥ 1.3:1 solo por color          | ✅ mín. 1.33                          | ✅ sprites con color propio                  | ✅ por tono y patrón                                   |
+| 5   | Borde del canvas                           | ✅ enmarcado por `.crt` (SPEC 10)     | ✅ igual                                     | ✅ igual                                               |
+| 6   | Sin deslumbrar (relleno grande lum. ≤ 0.7) | ✅ máx. 0.637 (amarillo); paleta 0.69 | ✅ sprites                                   | ⚠️ `#b6ffb0` (lum. 0.846) en bloques sólidos: ver nota |
 
 Nota del punto 6 en `retro`: los bloques `solid` brillantes y la paleta superan 0.7, pero son rellenos pequeños (64×24 px cada uno) y el nivel 1 tiene una sola fila de ellos; la viñeta y las scanlines los atenúan ×0.78. Se acepta y se revisa en el paso 8. Si molestara, la alternativa es bajar `red` de `solid` a `stripes` y `paddle` a `#46d65a`.
 
