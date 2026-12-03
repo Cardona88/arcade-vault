@@ -7,12 +7,13 @@
 import {
   ASSETS,
   CELL,
-  COLORS,
   FRUITS_PER_LEVEL,
   H,
+  HEAD_GLOW_FACTOR,
   MAX_DT,
   MAX_SCORE,
   MAX_TURN_QUEUE,
+  PALETTES,
   POINTS_PER_FRUIT,
   START_DIRECTION,
   START_LEVEL,
@@ -23,17 +24,12 @@ import {
 import { hitsBody, isOutside, isValidTurn, nextHead, randomFreeCell, sameCell } from "./entities";
 import type { Cell, Direction, Fruit } from "./entities";
 import { FRUIT_NAMES, FRUIT_SPRITES } from "./sprites";
-import type { EngineCallbacks, EngineInstance } from "../types";
+import { DEFAULT_SKIN, isSkinId, type SkinId } from "../skins";
+import type { EngineCallbacks, EngineInstance, EngineOptions } from "../types";
 
 export type SnakePhase = "loading" | "ready" | "playing" | "gameover";
 
 const FALLBACK_PIXEL_FONT = "monospace";
-
-// Aspecto de la serpiente y de la pantalla de inicio.
-const SEGMENT_INSET = 2; // px de hueco entre segmentos
-const SNAKE_GLOW = 8;
-const TITLE_GLOW = 20;
-const CTA_GLOW = 10;
 
 const PAUSE_KEYS = new Set(["p", "escape"]);
 const TURN_KEYS: Record<string, Direction> = {
@@ -55,6 +51,7 @@ function isFormTarget(target: EventTarget | null): boolean {
 export function createSnakeGame(
   canvas: HTMLCanvasElement,
   callbacks: EngineCallbacks,
+  options: EngineOptions,
 ): EngineInstance {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("createSnakeGame: el canvas no tiene contexto 2D");
@@ -72,6 +69,8 @@ export function createSnakeGame(
   let imgError = false;
 
   // ── Estado de la instancia ────────────────────────────────────────────────
+  // Paleta activa: único origen de los colores del dibujo.
+  let palette = PALETTES[isSkinId(options.skin) ? options.skin : DEFAULT_SKIN];
   let phase: SnakePhase = "loading";
   let snake: Cell[] = [];
   let direction: Direction = START_DIRECTION;
@@ -212,9 +211,10 @@ export function createSnakeGame(
 
   // ── Draw ──────────────────────────────────────────────────────────────────
   const drawGrid = () => {
+    if (palette.gridAlpha <= 0) return;
     ctx.save();
-    ctx.globalAlpha = COLORS.gridAlpha;
-    ctx.strokeStyle = COLORS.grid;
+    ctx.globalAlpha = palette.gridAlpha;
+    ctx.strokeStyle = palette.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = CELL; x < W; x += CELL) {
@@ -250,16 +250,14 @@ export function createSnakeGame(
     for (let i = snake.length - 1; i >= 0; i--) {
       const c = snake[i];
       const isHead = i === 0;
-      const color = isHead ? COLORS.head : COLORS.body;
+      const color = isHead ? palette.head : palette.body;
       ctx.fillStyle = color;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = isHead ? SNAKE_GLOW * 1.6 : SNAKE_GLOW;
-      ctx.fillRect(
-        c.col * CELL + SEGMENT_INSET,
-        c.row * CELL + SEGMENT_INSET,
-        CELL - SEGMENT_INSET * 2,
-        CELL - SEGMENT_INSET * 2,
-      );
+      if (palette.glow > 0) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = isHead ? palette.glow * HEAD_GLOW_FACTOR : palette.glow;
+      }
+      const inset = palette.segmentInset;
+      ctx.fillRect(c.col * CELL + inset, c.row * CELL + inset, CELL - inset * 2, CELL - inset * 2);
     }
     ctx.shadowBlur = 0;
 
@@ -278,7 +276,7 @@ export function createSnakeGame(
             : direction === "left"
               ? [-1, 0]
               : [1, 0];
-      ctx.fillStyle = COLORS.background;
+      ctx.fillStyle = palette.eye;
       for (const s of [-1, 1]) {
         const ex = cx + fx * fwd + -fy * side * s;
         const ey = cy + fy * fwd + fx * side * s;
@@ -295,10 +293,10 @@ export function createSnakeGame(
 
   const drawKey = (label: string, x: number, y: number): number => {
     const w = keyWidth(label);
-    ctx.strokeStyle = COLORS.title;
+    ctx.strokeStyle = palette.keyCap;
     ctx.lineWidth = 1.5;
     ctx.strokeRect(x, y - 13, w, 26);
-    ctx.fillStyle = COLORS.title;
+    ctx.fillStyle = palette.keyCap;
     ctx.textAlign = "center";
     ctx.fillText(label, x + w / 2, y + 1);
     return w;
@@ -311,14 +309,14 @@ export function createSnakeGame(
     let x = W / 2 - 16 - total;
     for (const l of labels) x += drawKey(l, x, y) + gap;
 
-    ctx.fillStyle = COLORS.controls;
+    ctx.fillStyle = palette.controls;
     ctx.textAlign = "left";
     ctx.font = `10px ${pixelFont}`;
     ctx.fillText(action, W / 2 + 16, y + 1);
   };
 
   const drawStartScreen = () => {
-    ctx.fillStyle = COLORS.veil;
+    ctx.fillStyle = palette.veil;
     ctx.fillRect(0, 0, W, H);
 
     ctx.save();
@@ -326,14 +324,14 @@ export function createSnakeGame(
     ctx.textAlign = "center";
 
     ctx.font = `44px ${pixelFont}`;
-    ctx.fillStyle = COLORS.title;
-    ctx.shadowColor = COLORS.title;
-    ctx.shadowBlur = TITLE_GLOW;
+    ctx.fillStyle = palette.title;
+    ctx.shadowColor = palette.title;
+    ctx.shadowBlur = palette.titleGlow;
     ctx.fillText("SERPENTINA", W / 2, 170);
     ctx.shadowBlur = 0;
 
     ctx.font = `10px ${pixelFont}`;
-    ctx.fillStyle = COLORS.controls;
+    ctx.fillStyle = palette.controls;
     ctx.fillText("COME FRUTAS, CRECE Y NO TE MUERDAS", W / 2, 214);
 
     drawControl(["←", "↑", "→", "↓"], "GIRAR", 388);
@@ -344,9 +342,9 @@ export function createSnakeGame(
     if (Math.floor(performance.now() / 500) % 2 === 0) {
       ctx.font = `14px ${pixelFont}`;
       ctx.textAlign = "center";
-      ctx.fillStyle = COLORS.cta;
-      ctx.shadowColor = COLORS.cta;
-      ctx.shadowBlur = CTA_GLOW;
+      ctx.fillStyle = palette.cta;
+      ctx.shadowColor = palette.cta;
+      ctx.shadowBlur = palette.ctaGlow;
       ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 524);
     }
     ctx.restore();
@@ -358,21 +356,21 @@ export function createSnakeGame(
     ctx.textBaseline = "middle";
     if (imgError) {
       ctx.font = `14px ${pixelFont}`;
-      ctx.fillStyle = COLORS.cta;
+      ctx.fillStyle = palette.cta;
       ctx.fillText("ERROR AL CARGAR SPRITES", W / 2, H / 2 - 14);
       ctx.font = `10px ${pixelFont}`;
-      ctx.fillStyle = COLORS.controls;
+      ctx.fillStyle = palette.controls;
       ctx.fillText("RECARGA LA PÁGINA PARA REINTENTAR", W / 2, H / 2 + 18);
     } else {
       ctx.font = `14px ${pixelFont}`;
-      ctx.fillStyle = COLORS.text;
+      ctx.fillStyle = palette.text;
       ctx.fillText("CARGANDO…", W / 2, H / 2);
     }
     ctx.restore();
   };
 
   const draw = () => {
-    ctx.fillStyle = COLORS.background;
+    ctx.fillStyle = palette.background;
     ctx.fillRect(0, 0, W, H);
 
     if (phase === "loading") {
@@ -428,6 +426,12 @@ export function createSnakeGame(
     end() {
       if (phase === "gameover") return;
       finish();
+    },
+
+    setSkin(skin: SkinId) {
+      // Solo cambia la paleta: no toca fase, serpiente, fruta, puntos ni el loop.
+      palette = PALETTES[isSkinId(skin) ? skin : DEFAULT_SKIN];
+      draw(); // repinta aunque el motor esté en pausa
     },
 
     reset() {
