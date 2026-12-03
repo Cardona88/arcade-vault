@@ -7,6 +7,7 @@
 import {
   ASSETS,
   CELL,
+  FRUIT_SQUARE,
   FRUITS_PER_LEVEL,
   H,
   HEAD_GLOW_FACTOR,
@@ -14,6 +15,7 @@ import {
   MAX_SCORE,
   MAX_TURN_QUEUE,
   PALETTES,
+  type SnakePalette,
   POINTS_PER_FRUIT,
   START_DIRECTION,
   START_LEVEL,
@@ -44,6 +46,23 @@ const TURN_KEYS: Record<string, Direction> = {
 };
 const IGNORED_TARGETS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
+/**
+ * Atlas de siluetas: el PNG de frutas pintado con un único color (`source-in`
+ * conserva la forma y sustituye el color). Se construye una vez por skin.
+ */
+function buildSilhouetteAtlas(img: HTMLImageElement, color: string): HTMLCanvasElement | null {
+  const atlas = document.createElement("canvas");
+  atlas.width = img.naturalWidth;
+  atlas.height = img.naturalHeight;
+  const actx = atlas.getContext("2d");
+  if (!actx) return null;
+  actx.drawImage(img, 0, 0);
+  actx.globalCompositeOperation = "source-in";
+  actx.fillStyle = color;
+  actx.fillRect(0, 0, atlas.width, atlas.height);
+  return atlas;
+}
+
 function isFormTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && IGNORED_TARGETS.has(target.tagName);
 }
@@ -71,6 +90,8 @@ export function createSnakeGame(
   // ── Estado de la instancia ────────────────────────────────────────────────
   // Paleta activa: único origen de los colores del dibujo.
   let palette = PALETTES[isSkinId(options.skin) ? options.skin : DEFAULT_SKIN];
+  // Atlas de siluetas de `retro`; null en las demás skins o con el PNG sin cargar.
+  let silhouetteAtlas: HTMLCanvasElement | null = null;
   let phase: SnakePhase = "loading";
   let snake: Cell[] = [];
   let direction: Direction = START_DIRECTION;
@@ -87,6 +108,14 @@ export function createSnakeGame(
   let rafId: number | null = null;
   let lastTime: number | null = null;
   let lastStats: { score: number; level: number; length: number } | null = null;
+
+  /** Crea o descarta el atlas de siluetas según la paleta activa. */
+  const syncSilhouetteAtlas = (p: SnakePalette) => {
+    silhouetteAtlas =
+      p.fruitStyle === "silhouette" && imgLoaded
+        ? buildSilhouetteAtlas(fruitsImg, p.fruitColor)
+        : null;
+  };
 
   // ── Stats y fin de partida ────────────────────────────────────────────────
   const emitStats = () => {
@@ -230,7 +259,34 @@ export function createSnakeGame(
   };
 
   const drawFruit = () => {
-    if (!fruit || !imgLoaded) return;
+    if (!fruit) return;
+    ctx.save();
+    if (palette.glow > 0) {
+      ctx.shadowColor = palette.fruitColor;
+      ctx.shadowBlur = palette.glow;
+    }
+
+    if (palette.fruitStyle === "square") {
+      // Cuadrado plano centrado en la celda: no necesita el PNG.
+      const offset = (CELL - FRUIT_SQUARE) / 2;
+      ctx.fillStyle = palette.fruitColor;
+      ctx.fillRect(
+        fruit.col * CELL + offset,
+        fruit.row * CELL + offset,
+        FRUIT_SQUARE,
+        FRUIT_SQUARE,
+      );
+      ctx.restore();
+      return;
+    }
+
+    // "sprite" usa el PNG; "silhouette" el atlas tintado (mismas coordenadas).
+    const source =
+      palette.fruitStyle === "silhouette" ? silhouetteAtlas : imgLoaded ? fruitsImg : null;
+    if (!source) {
+      ctx.restore();
+      return;
+    }
     const sp = FRUIT_SPRITES[fruit.sprite];
     // Ajustado a la celda sin deformar, centrado.
     const scale = Math.min(CELL / sp.sw, CELL / sp.sh);
@@ -238,9 +294,8 @@ export function createSnakeGame(
     const dh = sp.sh * scale;
     const dx = fruit.col * CELL + (CELL - dw) / 2;
     const dy = fruit.row * CELL + (CELL - dh) / 2;
-    ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(fruitsImg, sp.sx, sp.sy, sp.sw, sp.sh, dx, dy, dw, dh);
+    ctx.drawImage(source, sp.sx, sp.sy, sp.sw, sp.sh, dx, dy, dw, dh);
     ctx.restore();
   };
 
@@ -404,6 +459,8 @@ export function createSnakeGame(
   // ── Arranque ──────────────────────────────────────────────────────────────
   fruitsImg.onload = () => {
     imgLoaded = true;
+    // Si `setSkin` pidió `retro` antes de cargar, el atlas se construye ahora.
+    syncSilhouetteAtlas(palette);
     if (phase === "loading") phase = "ready";
   };
   fruitsImg.onerror = () => {
@@ -431,6 +488,7 @@ export function createSnakeGame(
     setSkin(skin: SkinId) {
       // Solo cambia la paleta: no toca fase, serpiente, fruta, puntos ni el loop.
       palette = PALETTES[isSkinId(skin) ? skin : DEFAULT_SKIN];
+      syncSilhouetteAtlas(palette); // la fruta conserva celda y tipo; solo cambia su dibujo
       draw(); // repinta aunque el motor esté en pausa
     },
 
