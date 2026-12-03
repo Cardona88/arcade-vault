@@ -9,7 +9,7 @@ _Actualizado: 02/12/2026._
 - **Juegos en la base de datos:** 8 (tabla `games`).
 - **Implementados con motor real:** 4 (ROCAS, CAÍDA, BLOQUE BUSTER y SERPENTINA).
 - **Con arena simulada (sin motor):** 4 (GLOTÓN, INVASORES, RANARIA y DUELO PIXEL).
-- **Con skins (`clasico`, `neon`, `retro`):** 2 (ROCAS y BLOQUE BUSTER). CAÍDA y SERPENTINA aún no tienen.
+- **Con skins (`clasico`, `neon`, `retro`):** 3 (ROCAS, BLOQUE BUSTER y SERPENTINA). CAÍDA aún no tiene.
 
 ## Juegos implementados (motor real en canvas)
 
@@ -18,7 +18,7 @@ _Actualizado: 02/12/2026._
 | ROCAS         | `rocas`         | `asteroids`          | SHOOTER   | Sí    | clasico, neon, retro (SPEC 10) | `specs/05-juego-asteroides-rocas.md`     | 3              | 24 680            |
 | CAÍDA         | `caida`         | `tetris`             | PUZZLE    | No    | —                           | `specs/07-juego-tetris-caida.md`         | 2              | 1 164             |
 | BLOQUE BUSTER | `bloque-buster` | `arkanoid`           | ARCADE    | Sí    | clasico, neon, retro (SPEC 11) | `specs/08-juego-arkanoid-bloque-buster.md` | 2            | 2 080             |
-| SERPENTINA    | `serpentina`    | `snake`              | ARCADE    | No    | —                           | `specs/09-juego-snake-serpentina.md`     | 2              | 420               |
+| SERPENTINA    | `serpentina`    | `snake`              | ARCADE    | No    | clasico, neon, retro (SPEC 12) | `specs/09-juego-snake-serpentina.md`     | 2              | 420               |
 
 ### ROCAS (asteroids)
 
@@ -45,10 +45,11 @@ _Actualizado: 02/12/2026._
 
 - **Descripción:** serpiente de luz que devora frutas pixeladas; cada cinco frutas sube el nivel y la velocidad.
 - **Código:** `lib/games/snake/` (`constants.ts`, `entities.ts`, `engine.ts`, `sprites.ts`).
+- **Skins:** `clasico` (por defecto: serpiente gris con cabeza blanca, fruta cuadrada verde de 13 px, sin glow), `neon` (la paleta original con las 22 frutas pixel-art y glow) y `retro` (fósforo verde, frutas en silueta tintada desde un atlas prerrenderizado con `source-in`, scanlines y viñeta). Clave `fruitStyle` de la paleta: `square`, `sprite` o `silhouette`. Guardado en `localStorage` (`av_skin_serpentina`). Spec: `specs/12-skins-serpentina.md`.
 - **Assets:** `public/games/snake/fruits.png`.
 - **Referencia original:** ninguna (creado a partir de una descripción).
 
-Todos los motores usan resolución interna 800×600 y se registran en `ENGINES` (`lib/games/registry.ts`). `asteroids` y `arkanoid` tienen `supportsSkins: true`; los demás siguen con su paleta fija hasta tener su propia spec de skins.
+Todos los motores usan resolución interna 800×600 y se registran en `ENGINES` (`lib/games/registry.ts`). `asteroids`, `arkanoid` y `snake` tienen `supportsSkins: true`; `tetris` sigue con su paleta fija hasta tener su propia spec de skins.
 
 ## Juegos pendientes (arena simulada)
 
