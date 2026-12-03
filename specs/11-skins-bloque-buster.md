@@ -1,6 +1,6 @@
 # SPEC 11 — Skins `clasico`, `neon` y `retro` para BLOQUE BUSTER
 
-> **Estado:** Aprobado.
+> **Estado:** Implementado.
 > **Depende de:** SPEC 08, SPEC 10
 > **Fecha:** 2026-12-02
 > **Objetivo:** Dar a BLOQUE BUSTER las tres skins del vault, `clasico` (por defecto), `neon` y `retro`, con el contrato y el selector que creó la SPEC 10. El juego tiene sprites PNG, así que la spec fija la estrategia de dibujo por skin: `neon` conserva el spritesheet actual con glow; `clasico` y `retro` dibujan bloques, paleta y pelota en vectorial (`fillRect`) con paleta propia.
@@ -337,23 +337,23 @@ Antes del paso 1, leer la SPEC 10 implementada y `lib/games/asteroids/engine.ts`
 
 ## Criterios de aceptación
 
-- [ ] `npm run lint`, `npx tsc --noEmit` y `npm run build` terminan sin errores.
-- [ ] `PALETTES` de arkanoid tiene las mismas claves en las tres skins (`Record<SkinId, ArkanoidPalette>`).
-- [ ] `lib/games/arkanoid/` no contiene `COLORS`, ni hex ni `rgba(` fuera de `constants.ts`.
-- [ ] Primera visita a `/juegos/bloque-buster/jugar`: `CLÁSICO` (bloques planos de colores, paleta y pelota cuadrada, sin glow).
-- [ ] `NEÓN` se ve como el BLOQUE BUSTER actual, con glow cian en paleta y pelota.
-- [ ] `RETRO` muestra fósforo verde con scanlines y viñeta; los 7 tipos de bloque se distinguen por tono y patrón.
-- [ ] En las tres skins se ven con claridad la pantalla de inicio, los bloques de los 5 niveles, las explosiones de 4 frames, la paleta, la pelota, las vidas y el HUD del canvas.
-- [ ] Cambiar de skin jugando, en pausa o durante una explosión no reinicia la partida (puntos, vidas, nivel, bloques vivos, posición de pelota y paleta se conservan).
-- [ ] Hitboxes, velocidades, niveles y puntos idénticos en las tres skins.
-- [ ] `clasico` y `retro` funcionan sin que el spritesheet haya cargado.
-- [ ] La skin se guarda en `av_skin_bloque-buster`; valor inválido, ausente o `localStorage` bloqueado = `CLÁSICO` sin errores.
-- [ ] El selector aparece en BLOQUE BUSTER y los demás juegos no cambian.
-- [ ] Checklist de modo oscuro cumplida con los contrastes de esta spec, incluida la medición del sprite `neon` (paso 8).
-- [ ] El motor sigue sin importar React ni tener estado de módulo; `destroy()` libera la capa CRT.
-- [ ] El frame de `retro` se mantiene a ≈ 60 fps.
-- [ ] `references/implemented-games.md` y `engine-contract.md` documentan las skins de BLOQUE BUSTER.
-- [ ] La consola no muestra errores ni avisos de hidratación.
+- [x] `npm run lint`, `npx tsc --noEmit` y `npm run build` terminan sin errores.
+- [x] `PALETTES` de arkanoid tiene las mismas claves en las tres skins (`Record<SkinId, ArkanoidPalette>`).
+- [x] `lib/games/arkanoid/` no contiene `COLORS`, ni hex ni `rgba(` fuera de `constants.ts`.
+- [x] Primera visita a `/juegos/bloque-buster/jugar`: `CLÁSICO` (bloques planos de colores, paleta y pelota cuadrada, sin glow).
+- [x] `NEÓN` se ve como el BLOQUE BUSTER actual, con glow cian en paleta y pelota.
+- [x] `RETRO` muestra fósforo verde con scanlines y viñeta; los 7 tipos de bloque se distinguen por tono y patrón.
+- [x] En las tres skins se ven con claridad la pantalla de inicio, los bloques de los 5 niveles, las explosiones de 4 frames, la paleta, la pelota, las vidas y el HUD del canvas.
+- [x] Cambiar de skin jugando, en pausa o durante una explosión no reinicia la partida (puntos, vidas, nivel, bloques vivos, posición de pelota y paleta se conservan).
+- [x] Hitboxes, velocidades, niveles y puntos idénticos en las tres skins.
+- [x] `clasico` y `retro` funcionan sin que el spritesheet haya cargado.
+- [x] La skin se guarda en `av_skin_bloque-buster`; valor inválido, ausente o `localStorage` bloqueado = `CLÁSICO` sin errores.
+- [x] El selector aparece en BLOQUE BUSTER y los demás juegos no cambian.
+- [x] Checklist de modo oscuro cumplida con los contrastes de esta spec, incluida la medición del sprite `neon` (paso 8).
+- [x] El motor sigue sin importar React ni tener estado de módulo; `destroy()` libera la capa CRT.
+- [x] El frame de `retro` se mantiene a ≈ 60 fps.
+- [x] `references/implemented-games.md` y `engine-contract.md` documentan las skins de BLOQUE BUSTER.
+- [x] La consola no muestra errores ni avisos de hidratación.
 
 ---
 
