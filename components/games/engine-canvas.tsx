@@ -56,7 +56,7 @@ export function EngineCanvas({
         onGameOver: (n) => callbacksRef.current.onGameOver(n),
         onPauseRequest: () => callbacksRef.current.onPauseRequest(),
       },
-      { skin: skinRef.current },
+      { skin: skinRef.current, inputMode: "keyboard" },
     );
     game.setPaused(pausedRef.current);
     gameRef.current = game;
