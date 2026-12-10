@@ -3,6 +3,7 @@
 
 import type { SkinId } from "../skins";
 import type { BlockColor } from "./entities";
+import type { TouchControls } from "../types";
 
 // ── Canvas ──────────────────────────────────────────────────────────────────
 export const W = 800;
@@ -42,6 +43,14 @@ export const MAX_SCORE = 10_000_000;
 // ── Explosiones ─────────────────────────────────────────────────────────────
 export const EXPLOSION_DURATION = 150; // ms
 export const EXPLOSION_FRAME_COUNT = 4;
+
+// ── Controles táctiles (SPEC 13) ────────────────────────────────────────────
+export const TOUCH_CONTROLS: TouchControls = {
+  dpad: ["left", "right"],
+  buttons: [{ action: "primary", label: "LANZAR" }],
+};
+/** Movimiento máximo (px CSS) para que un toque cuente como «tocar». */
+export const TAP_MAX_PX = 10;
 
 // ── Assets ──────────────────────────────────────────────────────────────────
 export const ASSETS = {

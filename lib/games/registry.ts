@@ -3,6 +3,7 @@
 
 import type { GameEngine } from "@/lib/data";
 import { createArkanoidGame } from "./arkanoid/engine";
+import { TOUCH_CONTROLS as ARKANOID_TOUCH } from "./arkanoid/constants";
 import { createAsteroidsGame } from "./asteroids/engine";
 import { createSnakeGame } from "./snake/engine";
 import { TOUCH_CONTROLS as SNAKE_TOUCH } from "./snake/constants";
@@ -33,6 +34,7 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     label: "Juego BLOQUE BUSTER",
     hasLives: true,
     supportsSkins: true,
+    touchControls: ARKANOID_TOUCH,
   },
   snake: {
     create: createSnakeGame,

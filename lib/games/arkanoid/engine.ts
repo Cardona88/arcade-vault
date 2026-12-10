@@ -26,6 +26,7 @@ import {
   START_LEVEL,
   START_LIVES,
   W,
+  TAP_MAX_PX,
 } from "./constants";
 import { buildBlocks, collideAABB } from "./entities";
 import type { Ball, Block, Explosion, Rect } from "./entities";
@@ -35,7 +36,13 @@ import type { SpriteRect } from "./sprites";
 import { drawVectorBall, drawVectorBlock, drawVectorExplosion, drawVectorPaddle } from "./render";
 import { createCrtLayer } from "../crt-layer";
 import { DEFAULT_SKIN, isSkinId, type SkinId } from "../skins";
-import type { EngineCallbacks, EngineInstance, EngineOptions } from "../types";
+import type {
+  EngineCallbacks,
+  EngineInstance,
+  EngineOptions,
+  InputAction,
+  InputMode,
+} from "../types";
 
 export type ArkanoidPhase = "loading" | "ready" | "playing" | "gameover";
 
@@ -95,6 +102,8 @@ export function createArkanoidGame(
   let palette = PALETTES[isSkinId(options.skin) ? options.skin : DEFAULT_SKIN];
   // Capa CRT prerrenderizada; null si la paleta no la usa.
   let crtLayer = createCrtLayer(W, H, palette);
+  // Modo de entrada: solo cambia los textos de la pantalla de inicio.
+  let inputMode: InputMode = options.inputMode;
   let phase: ArkanoidPhase = "loading";
   const paddle: Rect = { x: (W - PADDLE_W) / 2, y: PADDLE_Y, w: PADDLE_W, h: PADDLE_H };
   const ball: Ball = { x: 0, y: 0, w: BALL_W, h: BALL_H, vx: 0, vy: 0 };
@@ -178,10 +187,7 @@ export function createArkanoidGame(
     if (paused || phase === "loading" || phase === "gameover") return;
 
     if (phase === "ready") {
-      if (e.code === "Space" && !e.repeat) {
-        phase = "playing";
-        keys.clear();
-      }
+      if (e.code === "Space" && !e.repeat) start();
       return;
     }
 
@@ -192,17 +198,56 @@ export function createArkanoidGame(
     keys.delete(e.code);
   };
 
-  const onMouseMove = (e: MouseEvent) => {
+  // Ratón, dedo o lápiz: la paleta sigue al puntero (arrastrar en táctil).
+  const onPointerMove = (e: PointerEvent) => {
+    if (tap && tap.id === e.pointerId) {
+      const moved = Math.max(Math.abs(e.clientX - tap.x), Math.abs(e.clientY - tap.y));
+      if (moved > TAP_MAX_PX) tap.moved = true;
+    }
     if (paused || phase !== "playing" || waitingForSheet()) return;
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0) return;
-    const mouseX = (e.clientX - rect.left) * (W / rect.width);
-    paddle.x = clamp(mouseX - paddle.w / 2, 0, W - paddle.w);
+    const pointerX = (e.clientX - rect.left) * (W / rect.width);
+    paddle.x = clamp(pointerX - paddle.w / 2, 0, W - paddle.w);
+  };
+
+  // Tocar el canvas en la pantalla de inicio empieza (el ratón no cambia).
+  let tap: { id: number; x: number; y: number; moved: boolean } | null = null;
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === "mouse" || tap) return;
+    tap = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Puntero ya liberado: el gesto sigue sin captura.
+    }
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (!tap || tap.id !== e.pointerId) return;
+    const tapped = !tap.moved;
+    tap = null;
+    if (tapped) start();
+  };
+
+  const onPointerCancel = (e: PointerEvent) => {
+    if (tap?.id === e.pointerId) tap = null;
+  };
+
+  /** Pantalla de inicio → partida (Espacio, LANZAR o tocar el canvas). */
+  const start = () => {
+    if (paused || phase !== "ready") return;
+    phase = "playing";
+    keys.clear();
   };
 
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
-  canvas.addEventListener("mousemove", onMouseMove);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerCancel);
 
   // ── Update (misma secuencia que game.js) ──────────────────────────────────
   const update = (dt: number) => {
@@ -412,18 +457,28 @@ export function createArkanoidGame(
     ctx.fillStyle = palette.subtitle;
     ctx.fillText("ROMPE LOS 5 MUROS SIN PERDER LA PELOTA", W / 2, 334);
 
-    drawControl(["RATÓN"], "MOVER PALETA", 388);
-    drawControl(["←", "→"], "MOVER PALETA", 428);
-    drawControl(["P", "ESC"], "PAUSA", 468);
+    const touch = inputMode === "touch";
+    if (touch) {
+      drawControl(["ARRASTRA"], "MOVER PALETA", 388);
+      drawControl(["◄", "►"], "MOVER PALETA", 428);
+    } else {
+      drawControl(["RATÓN"], "MOVER PALETA", 388);
+      drawControl(["←", "→"], "MOVER PALETA", 428);
+      drawControl(["P", "ESC"], "PAUSA", 468);
+    }
 
     // Llamada a la acción: único elemento con parpadeo.
     if (Math.floor(performance.now() / 500) % 2 === 0) {
-      ctx.font = `14px ${pixelFont}`;
+      ctx.font = `${touch ? 24 : 14}px ${pixelFont}`;
       ctx.textAlign = "center";
       ctx.fillStyle = palette.cta;
       ctx.shadowColor = palette.cta;
       ctx.shadowBlur = palette.ctaGlow;
-      ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 524);
+      ctx.fillText(
+        touch ? "TOCA LA PANTALLA PARA EMPEZAR" : "PULSA ESPACIO PARA EMPEZAR",
+        W / 2,
+        524,
+      );
     }
     ctx.restore();
   };
@@ -517,7 +572,28 @@ export function createArkanoidGame(
       draw(); // repinta aunque el motor esté en pausa
     },
 
+    input(action: InputAction, pressed: boolean) {
+      // Mismo estado que las flechas del teclado: se combinan y se limpian juntas.
+      const code = action === "left" ? "ArrowLeft" : action === "right" ? "ArrowRight" : null;
+      if (code && !pressed) {
+        keys.delete(code);
+        return;
+      }
+      if (!pressed || paused || phase === "loading" || phase === "gameover") return;
+      if (phase === "ready") {
+        if (action === "primary") start();
+        return;
+      }
+      if (code) keys.add(code);
+    },
+
+    setInputMode(mode: InputMode) {
+      inputMode = mode;
+      draw(); // repinta los textos aunque el motor esté en pausa
+    },
+
     reset() {
+      tap = null;
       initGame();
       lastTime = null;
       draw();
@@ -530,7 +606,10 @@ export function createArkanoidGame(
       rafId = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
-      canvas.removeEventListener("mousemove", onMouseMove);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointerup", onPointerUp);
+      canvas.removeEventListener("pointercancel", onPointerCancel);
       keys.clear();
       // Una carga tardía no debe tocar una instancia destruida.
       crtLayer = null; // libera la capa CRT
