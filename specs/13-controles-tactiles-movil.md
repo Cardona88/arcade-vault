@@ -1,6 +1,6 @@
 # SPEC 13 — Controles táctiles para jugar en el móvil
 
-> **Estado:** Aprobado.
+> **Estado:** Implementado.
 > **Depende de:** SPEC 05, SPEC 07, SPEC 08, SPEC 09, SPEC 10
 > **Fecha:** 2026-12-09
 > **Objetivo:** Que los 4 juegos con motor (ROCAS, CAÍDA, BLOQUE BUSTER y SERPENTINA) se puedan jugar de principio a fin en un móvil con pantalla táctil, en vertical y en horizontal, mediante un mando virtual común y los gestos nativos que encajen en cada juego.
@@ -263,30 +263,30 @@ Antes del paso 1, leer la guía de Next.js en `node_modules/next/dist/docs/` sob
 
 ## Criterios de aceptación
 
-- [ ] `npm run lint`, `npx tsc --noEmit` y `npm run build` terminan sin errores.
-- [ ] Con emulación táctil (390×844), los 4 juegos se pueden empezar, jugar hasta el gameover y guardar la puntuación sin teclado.
-- [ ] El mando solo es visible con `(pointer: coarse)`; en escritorio `/juegos/<juego>/jugar` se ve igual que antes de esta spec.
-- [ ] El mando muestra exactamente las direcciones y botones de la tabla de mapeo de cada juego.
-- [ ] En ROCAS se puede mantener ▲, ◀ (o ▶) y pulsar DISPARO a la vez y las tres acciones se aplican.
-- [ ] En CAÍDA, mantener ◀, ▶ o ▼ repite el movimiento tras ~170 ms cada ~50 ms; ROTAR y SOLTAR no se repiten.
-- [ ] En BLOQUE BUSTER, arrastrar el dedo sobre el canvas mueve la pala; el ratón en escritorio también.
-- [ ] En SERPENTINA, deslizar ≥ 24 px sobre el canvas gira en la dirección dominante y respeta la regla de no dar media vuelta.
-- [ ] Tocar el canvas en la pantalla de inicio empieza la partida en los 4 juegos.
-- [ ] En modo táctil, las pantallas de inicio dicen «TOCA LA PANTALLA PARA EMPEZAR» y no muestran teclas de teclado.
-- [ ] El teclado sigue funcionando en los 4 juegos en cualquier modo.
-- [ ] En pausa, cargando o en gameover, el mando no tiene efecto.
-- [ ] Al pausar, al terminar o al salir de la página no queda ninguna acción «mantenida» (la nave no sigue girando al reanudar).
-- [ ] Ocultar la pestaña o girar el dispositivo jugando pausa la partida y no la reanuda sola.
-- [ ] Sobre el canvas y el mando no hay scroll, zoom por doble toque, selección de texto ni menú contextual.
-- [ ] Entre 360 y 430 px de ancho no hay scroll horizontal en `/juegos/<juego>/jugar`.
-- [ ] En horizontal (844×390) el canvas completo y el mando caben en la pantalla tras el scroll inicial.
-- [ ] Cada botón del mando mide al menos 56×56 px CSS y tiene `aria-label`.
-- [ ] `game-player.tsx`, `engine-canvas.tsx` y `touch-pad.tsx` no contienen código específico de ningún juego.
-- [ ] Los motores no importan React.
-- [ ] Las capturas del paso 10 existen en `.playwright-screenshots/`.
-- [ ] El usuario ha jugado una partida de cada juego en un móvil real (vertical y horizontal).
-- [ ] `references/implemented-games.md` y `engine-contract.md` documentan la entrada táctil.
-- [ ] Sin errores ni avisos de hidratación en la consola.
+- [x] `npm run lint`, `npx tsc --noEmit` y `npm run build` terminan sin errores.
+- [x] Con emulación táctil (390×844), los 4 juegos se pueden empezar, jugar hasta el gameover y guardar la puntuación sin teclado.
+- [x] El mando solo es visible con `(pointer: coarse)`; en escritorio `/juegos/<juego>/jugar` se ve igual que antes de esta spec.
+- [x] El mando muestra exactamente las direcciones y botones de la tabla de mapeo de cada juego.
+- [x] En ROCAS se puede mantener ▲, ◀ (o ▶) y pulsar DISPARO a la vez y las tres acciones se aplican.
+- [x] En CAÍDA, mantener ◀, ▶ o ▼ repite el movimiento tras ~170 ms cada ~50 ms; ROTAR y SOLTAR no se repiten.
+- [x] En BLOQUE BUSTER, arrastrar el dedo sobre el canvas mueve la pala; el ratón en escritorio también.
+- [x] En SERPENTINA, deslizar ≥ 24 px sobre el canvas gira en la dirección dominante y respeta la regla de no dar media vuelta.
+- [x] Tocar el canvas en la pantalla de inicio empieza la partida en los 4 juegos.
+- [x] En modo táctil, las pantallas de inicio dicen «TOCA LA PANTALLA PARA EMPEZAR» y no muestran teclas de teclado.
+- [x] El teclado sigue funcionando en los 4 juegos en cualquier modo.
+- [x] En pausa, cargando o en gameover, el mando no tiene efecto.
+- [x] Al pausar, al terminar o al salir de la página no queda ninguna acción «mantenida» (la nave no sigue girando al reanudar).
+- [x] Ocultar la pestaña o girar el dispositivo jugando pausa la partida y no la reanuda sola.
+- [x] Sobre el canvas y el mando no hay scroll, zoom por doble toque, selección de texto ni menú contextual.
+- [x] Entre 360 y 430 px de ancho no hay scroll horizontal en `/juegos/<juego>/jugar`.
+- [x] En horizontal (844×390) el canvas completo y el mando caben en la pantalla tras el scroll inicial.
+- [x] Cada botón del mando mide al menos 56×56 px CSS y tiene `aria-label`.
+- [x] `game-player.tsx`, `engine-canvas.tsx` y `touch-pad.tsx` no contienen código específico de ningún juego.
+- [x] Los motores no importan React.
+- [x] Las capturas del paso 10 existen en `.playwright-screenshots/`.
+- [x] El usuario ha jugado una partida de cada juego en un móvil real (vertical y horizontal).
+- [x] `references/implemented-games.md` y `engine-contract.md` documentan la entrada táctil.
+- [x] Sin errores ni avisos de hidratación en la consola.
 
 ---
 
