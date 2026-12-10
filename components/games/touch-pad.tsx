@@ -8,7 +8,6 @@ const REPEAT_DELAY_MS = 170;
 const REPEAT_INTERVAL_MS = 50;
 const VIBRATE_MS = 10;
 
-const ARROWS: Record<DpadDirection, string> = { up: "▲", down: "▼", left: "◀", right: "▶" };
 const DIR_LABELS: Record<DpadDirection, string> = {
   up: "Arriba",
   down: "Abajo",
@@ -141,7 +140,7 @@ export function TouchPad({
               aria-disabled={disabled}
               {...handlers(dir)}
             >
-              <span aria-hidden="true">{ARROWS[dir]}</span>
+              <span className="touch-arrow" aria-hidden="true" />
             </button>
           ) : (
             // Brazo sin función en este juego: la placa conserva su forma de cruz.

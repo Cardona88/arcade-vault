@@ -159,10 +159,10 @@ Reglas comunes de los motores:
 
 | Juego         | Filas en `"touch"`                                        |
 | ------------- | --------------------------------------------------------- |
-| ROCAS         | `◀ ▶` ROTAR · `▲` PROPULSAR · `DISPARO` DISPARAR          |
-| CAÍDA         | `◀ ▶` MOVER · `ROTAR` ROTAR · `▼` BAJAR · `SOLTAR` SOLTAR |
-| BLOQUE BUSTER | `ARRASTRA` MOVER PALETA · `◀ ▶` MOVER PALETA              |
-| SERPENTINA    | `DESLIZA` GIRAR · `◀ ▲ ▶ ▼` GIRAR                         |
+| ROCAS         | `◄ ►` ROTAR · `▲` PROPULSAR · `DISPARO` DISPARAR          |
+| CAÍDA         | `◄ ►` MOVER · `ROTAR` ROTAR · `▼` BAJAR · `SOLTAR` SOLTAR |
+| BLOQUE BUSTER | `ARRASTRA` MOVER PALETA · `◄ ►` MOVER PALETA              |
+| SERPENTINA    | `DESLIZA` GIRAR · `◄ ▲ ► ▼` GIRAR                         |
 
 - La fila «P ESC — PAUSA» desaparece en táctil (la pausa es el botón PAUSA del HUD).
 

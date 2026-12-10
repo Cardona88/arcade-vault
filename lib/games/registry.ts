@@ -5,6 +5,7 @@ import type { GameEngine } from "@/lib/data";
 import { createArkanoidGame } from "./arkanoid/engine";
 import { createAsteroidsGame } from "./asteroids/engine";
 import { createSnakeGame } from "./snake/engine";
+import { TOUCH_CONTROLS as SNAKE_TOUCH } from "./snake/constants";
 import { createTetrisGame } from "./tetris/engine";
 import type { EngineDefinition } from "./types";
 
@@ -40,5 +41,6 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     label: "Juego SERPENTINA",
     hasLives: false,
     supportsSkins: true,
+    touchControls: SNAKE_TOUCH,
   },
 };

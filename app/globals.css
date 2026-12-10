@@ -820,7 +820,18 @@ body { position: relative; z-index: 2; display: flex; flex-direction: column; mi
     radial-gradient(circle, #0a0a0f 0 9px, transparent 10px),
     linear-gradient(180deg, #1b1b22, #111118);
 }
-.touch-dir.is-blank { color: transparent; text-shadow: none; cursor: default; }
+/* flecha triangular en CSS: los glifos ◀ ▶ y ▲ ▼ no miden igual en todas las fuentes */
+.touch-arrow {
+  width: 18px; height: 16px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  filter: drop-shadow(0 0 4px rgba(0,245,255,0.6));
+}
+.touch-dir-down .touch-arrow { transform: rotate(180deg); }
+.touch-dir-left .touch-arrow { transform: rotate(-90deg); }
+.touch-dir-right .touch-arrow { transform: rotate(90deg); }
+.touch-dir[data-pressed] .touch-arrow { filter: drop-shadow(0 0 8px var(--cyan)); }
+.touch-dir.is-blank { cursor: default; }
 .touch-dir[data-pressed] {
   color: #b8fcff;
   background: #0a0a0f;
