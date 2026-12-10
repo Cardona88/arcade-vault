@@ -22,11 +22,19 @@ import {
   START_LEVEL,
   START_LIVES,
   W,
+  TAP_MAX_PX,
 } from "./constants";
 import { Asteroid, Bullet, Particle, PowerUp, Ship, applyGlow, dist, rand } from "./entities";
 import { createCrtLayer } from "../crt-layer";
 import { DEFAULT_SKIN, isSkinId, type SkinId } from "../skins";
-import type { EngineCallbacks, EngineInstance, EngineOptions, EngineStats } from "../types";
+import type {
+  EngineCallbacks,
+  EngineInstance,
+  EngineOptions,
+  EngineStats,
+  InputAction,
+  InputMode,
+} from "../types";
 
 export type AsteroidsPhase = "ready" | "playing" | "dead" | "gameover";
 
@@ -59,6 +67,8 @@ export function createAsteroidsGame(
   let palette = PALETTES[isSkinId(options.skin) ? options.skin : DEFAULT_SKIN];
   // Capa CRT prerrenderizada; null si la paleta no la usa.
   let crtLayer = createCrtLayer(W, H, palette);
+  // Modo de entrada: solo cambia los textos de la pantalla de inicio.
+  let inputMode: InputMode = options.inputMode;
   let phase: AsteroidsPhase = "ready";
   let ship = new Ship();
   let bullets: Bullet[] = [];
@@ -110,8 +120,46 @@ export function createAsteroidsGame(
     keys.delete(e.code);
   };
 
+  // Acción táctil → mismo estado que su tecla, para combinarse con el teclado.
+  const INPUT_CODES: Partial<Record<InputAction, string>> = {
+    left: "ArrowLeft",
+    right: "ArrowRight",
+    up: "ArrowUp",
+    primary: "Space",
+  };
+
+  // Tocar el canvas en la pantalla de inicio empieza (el ratón no cambia).
+  let tap: { id: number; x: number; y: number; moved: boolean } | null = null;
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === "mouse" || tap) return;
+    tap = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (!tap || tap.id !== e.pointerId) return;
+    if (Math.max(Math.abs(e.clientX - tap.x), Math.abs(e.clientY - tap.y)) > TAP_MAX_PX) {
+      tap.moved = true;
+    }
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (!tap || tap.id !== e.pointerId) return;
+    const tapped = !tap.moved;
+    tap = null;
+    if (tapped && !paused && phase === "ready") justPressed.add("Space"); // update() empieza
+  };
+
+  const onPointerCancel = (e: PointerEvent) => {
+    if (tap?.id === e.pointerId) tap = null;
+  };
+
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerCancel);
 
   // ── Stats ─────────────────────────────────────────────────────────────────
   const emitStats = () => {
@@ -351,18 +399,29 @@ export function createAsteroidsGame(
     ctx.fillText("PULVERIZA ASTEROIDES EN GRAVEDAD CERO", W / 2, 205);
 
     // Controles
-    drawControl(["←", "→"], "ROTAR", 270);
-    drawControl(["↑"], "PROPULSAR", 312);
-    drawControl(["ESPACIO"], "DISPARAR", 354);
-    drawControl(["P", "ESC"], "PAUSA", 396);
+    const touch = inputMode === "touch";
+    if (touch) {
+      drawControl(["◄", "►"], "ROTAR", 270);
+      drawControl(["▲"], "PROPULSAR", 312);
+      drawControl(["DISPARO"], "DISPARAR", 354);
+    } else {
+      drawControl(["←", "→"], "ROTAR", 270);
+      drawControl(["↑"], "PROPULSAR", 312);
+      drawControl(["ESPACIO"], "DISPARAR", 354);
+      drawControl(["P", "ESC"], "PAUSA", 396);
+    }
 
     // Llamada a la acción: único elemento con parpadeo
     if (Math.floor(performance.now() / 500) % 2 === 0) {
       ctx.textAlign = "center";
-      ctx.font = `14px ${pixelFont}`;
+      ctx.font = `${touch ? 24 : 14}px ${pixelFont}`;
       ctx.fillStyle = palette.bullet;
       applyGlow(ctx, palette.bullet, palette.glow);
-      ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 480);
+      ctx.fillText(
+        touch ? "TOCA LA PANTALLA PARA EMPEZAR" : "PULSA ESPACIO PARA EMPEZAR",
+        W / 2,
+        480,
+      );
     }
 
     ctx.restore();
@@ -477,7 +536,26 @@ export function createAsteroidsGame(
       draw(); // repinta aunque el motor esté en pausa
     },
 
+    input(action: InputAction, pressed: boolean) {
+      const code = INPUT_CODES[action];
+      if (!code) return;
+      if (!pressed) {
+        keys.delete(code);
+        return;
+      }
+      // Igual que las teclas: en pausa o en gameover no hace nada.
+      if (paused || phase === "gameover") return;
+      if (!keys.has(code)) justPressed.add(code);
+      keys.add(code);
+    },
+
+    setInputMode(mode: InputMode) {
+      inputMode = mode;
+      draw(); // repinta los textos aunque el motor esté en pausa
+    },
+
     reset() {
+      tap = null;
       initGame("ready");
       lastTime = null;
       clearInput();
@@ -491,6 +569,10 @@ export function createAsteroidsGame(
       rafId = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerup", onPointerUp);
+      canvas.removeEventListener("pointercancel", onPointerCancel);
       clearInput();
       crtLayer = null; // libera la capa CRT
     },

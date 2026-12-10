@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Game } from "@/lib/data";
 import { useSession } from "@/components/session-provider";
 import { EngineCanvas, type EngineCanvasHandle } from "@/components/games/engine-canvas";
+import { TouchPad } from "@/components/games/touch-pad";
 import { ENGINES } from "@/lib/games/registry";
 import { DEFAULT_SKIN, SKINS, isSkinId, skinStorageKey, type SkinId } from "@/lib/games/skins";
 import type { EngineStatExtra, EngineStats } from "@/lib/games/types";
@@ -42,6 +43,7 @@ export function GamePlayer({ game }: { game: Game }) {
   const hasEngine = engine !== null;
   const showLives = engine?.hasLives ?? true;
   const showSkins = engine?.supportsSkins ?? false;
+  const touchControls = engine?.touchControls;
 
   // Nombre editable en el modal; mientras no se edite, sigue a la sesión.
   const name = nameInput ?? user?.name ?? "INVITADO";
@@ -55,6 +57,28 @@ export function GamePlayer({ game }: { game: Game }) {
     const t = setInterval(() => setScore((s) => s + Math.floor(10 + Math.random() * 90)), 220);
     return () => clearInterval(t);
   }, [hasEngine, over, paused]);
+
+  // Pausa automática (SPEC 13): al ocultar la pestaña o girar el dispositivo.
+  // Nunca reanuda sola; con el modal de fin abierto no hay nada que pausar.
+  const overRef = useRef(over);
+  useEffect(() => {
+    overRef.current = over;
+  });
+  useEffect(() => {
+    const pause = () => {
+      if (!overRef.current) setPaused(true);
+    };
+    const onVisibility = () => {
+      if (document.hidden) pause();
+    };
+    const orientation = window.matchMedia("(orientation: portrait)");
+    document.addEventListener("visibilitychange", onVisibility);
+    orientation.addEventListener("change", pause);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      orientation.removeEventListener("change", pause);
+    };
+  }, []);
 
   useEffect(() => {
     if (!showSkins) return;
@@ -127,7 +151,7 @@ export function GamePlayer({ game }: { game: Game }) {
   return (
     <div className="av-player fade-in">
       <div className="player-hud">
-        <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+        <div className="hud-stats">
           <div className="hud-stat">
             <div className="l">Jugador</div>
             <div className="v" style={{ color: "var(--ink)" }}>
@@ -181,53 +205,62 @@ export function GamePlayer({ game }: { game: Game }) {
         </div>
       </div>
 
-      <div className="crt">
-        <div className="crt-screen">
-          {engine ? (
-            <EngineCanvas
-              ref={engineRef}
-              engine={engine}
-              paused={paused}
-              skin={skin}
-              onStats={onStats}
-              onGameOver={onGameOver}
-              onPauseRequest={onPauseRequest}
-            />
-          ) : (
-            <div className="game-arena">
-              <div className="grid-floor"></div>
-              <div className="enemy e1"></div>
-              <div className="enemy e2"></div>
-              <div className="enemy e3"></div>
-              <div className="player-ship"></div>
-            </div>
-          )}
-          {paused && (
-            <div className="crt-content" style={{ background: "rgba(0,0,0,0.6)", zIndex: 5 }}>
-              <div>
-                <div className="pixel neon-yellow" style={{ fontSize: 22 }}>
-                  EN PAUSA
-                </div>
-                <div
-                  className="mono"
-                  style={{
-                    fontSize: 11,
-                    color: "var(--ink-dim)",
-                    marginTop: 10,
-                    letterSpacing: "0.16em",
-                  }}
-                >
-                  PULSA REANUDAR PARA CONTINUAR
+      <div className={touchControls ? "player-stage has-pad" : "player-stage"}>
+        <div className="crt">
+          <div className="crt-screen">
+            {engine ? (
+              <EngineCanvas
+                ref={engineRef}
+                engine={engine}
+                paused={paused}
+                skin={skin}
+                onStats={onStats}
+                onGameOver={onGameOver}
+                onPauseRequest={onPauseRequest}
+              />
+            ) : (
+              <div className="game-arena">
+                <div className="grid-floor"></div>
+                <div className="enemy e1"></div>
+                <div className="enemy e2"></div>
+                <div className="enemy e3"></div>
+                <div className="player-ship"></div>
+              </div>
+            )}
+            {paused && (
+              <div className="crt-content" style={{ background: "rgba(0,0,0,0.6)", zIndex: 5 }}>
+                <div>
+                  <div className="pixel neon-yellow" style={{ fontSize: 22 }}>
+                    EN PAUSA
+                  </div>
+                  <div
+                    className="mono"
+                    style={{
+                      fontSize: 11,
+                      color: "var(--ink-dim)",
+                      marginTop: 10,
+                      letterSpacing: "0.16em",
+                    }}
+                  >
+                    PULSA REANUDAR PARA CONTINUAR
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
+          <div className="crt-bottom">
+            <span className="led">SEÑAL OK</span>
+            <span>{game.title} · CRT-83 · 60 HZ</span>
+            <span>CARGA · 1MB</span>
+          </div>
         </div>
-        <div className="crt-bottom">
-          <span className="led">SEÑAL OK</span>
-          <span>{game.title} · CRT-83 · 60 HZ</span>
-          <span>CARGA · 1MB</span>
-        </div>
+        {touchControls && (
+          <TouchPad
+            controls={touchControls}
+            onInput={(action, pressed) => engineRef.current?.input(action, pressed)}
+            disabled={paused || over}
+          />
+        )}
       </div>
 
       {showSkins && (

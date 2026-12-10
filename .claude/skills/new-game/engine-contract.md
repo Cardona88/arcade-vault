@@ -19,6 +19,16 @@ export interface EngineStats {
   extras?: EngineStatExtra[]; // stats propias del juego; ausente o vacío = nada extra
 }
 
+/** Entrada táctil (SPEC 13): acciones abstractas, no teclas. */
+export type InputAction = "left" | "right" | "up" | "down" | "primary" | "secondary";
+export type InputMode = "keyboard" | "touch"; // "touch" = (pointer: coarse)
+
+export interface TouchControls {
+  dpad: ("left" | "right" | "up" | "down")[]; // direcciones visibles en la cruceta
+  buttons: { action: "primary" | "secondary"; label: string }[]; // 1 o 2; el primero es "primary"
+  repeat?: InputAction[]; // autorrepetición al mantener (la hace el mando)
+}
+
 export interface EngineCallbacks {
   onStats: (stats: EngineStats) => void; // solo cuando algún valor cambia
   onGameOver: (finalScore: number) => void; // una vez por partida
@@ -33,10 +43,16 @@ export interface EngineInstance {
   /** Cambia la paleta en caliente, sin reiniciar la partida y repintando aunque esté en pausa.
    *  Obligatorio si la definición declara supportsSkins: true. */
   setSkin?: (skin: SkinId) => void;
+  /** pressed = true al pulsar (y en cada repetición), false al soltar.
+   *  Obligatorio si la definición declara touchControls. */
+  input?: (action: InputAction, pressed: boolean) => void;
+  /** Cambia los textos de inicio en caliente y repinta. Obligatorio si declara touchControls. */
+  setInputMode?: (mode: InputMode) => void;
 }
 
 export interface EngineOptions {
   skin: SkinId; // skin inicial con la que se crea el motor
+  inputMode: InputMode; // modo de entrada inicial
 }
 
 export interface EngineDefinition {
@@ -50,6 +66,7 @@ export interface EngineDefinition {
   label: string; // aria-label del canvas
   hasLives: boolean; // false = el HUD muestra "—" en Vidas
   supportsSkins: boolean; // true = el reproductor muestra el selector de skin
+  touchControls?: TouchControls; // ausente = sin mando virtual
 }
 ```
 
@@ -66,6 +83,7 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     label: "...",
     hasLives: true,
     supportsSkins: true,
+    touchControls: TOUCH_CONTROLS, // exportado desde ./asteroids/constants
   },
   // <engine>: { ... }
 };
@@ -80,6 +98,7 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
 export interface EngineCanvasHandle {
   end: () => void;
   reset: () => void;
+  input: (action: InputAction, pressed: boolean) => void; // lo usa el mando virtual
 }
 
 export function EngineCanvas(props: {
@@ -99,7 +118,8 @@ Mismo funcionamiento que `components/games/asteroids-canvas.tsx` hoy:
 - `useEffect` crea el motor y llama a `destroy()` en el cleanup (seguro en Strict Mode).
 - `useEffect` sobre `paused` llama a `setPaused`.
 - El motor se crea con `{ skin: skinRef.current }` y un `useEffect` sobre `skin` llama a `setSkin?.(skin)` sin recrearlo.
-- `useImperativeHandle` expone `end` y `reset`.
+- `useInputMode()` (`components/games/use-input-mode.ts`) da el modo de entrada; el motor se crea con él y un `useEffect` llama a `setInputMode?.(mode)` si cambia.
+- `useImperativeHandle` expone `end`, `reset` e `input`.
 - `<canvas className="game-canvas" width={engine.width} height={engine.height} aria-label={engine.label} />`.
 
 ## Skins (SPEC 10)
@@ -130,6 +150,21 @@ Todo juego nuevo con motor sale con las tres skins de `lib/games/skins.ts`: `cla
   - Alternativa sin vectorizar, SERPENTINA (SPEC 12): **silueta tintada**. Un atlas fuera de pantalla del tamaño del PNG, con la imagen pintada y `globalCompositeOperation = "source-in"` rellenado con el color de la skin. Se construye una vez al activar la skin (o en `onload` si la imagen aún no estaba), se dibuja con el mismo `drawImage` por rect y se descarta al cambiar de skin y en `destroy()`. Conserva las formas con una paleta limitada (`retro`). No uses `ctx.filter` por frame ni tinte multiplicativo (los sprites oscuros caen bajo 3:1).
   - Mide el contraste real de cada sprite en el navegador (media de luminancia de los píxeles opacos). Si alguno queda < 3:1, aplica un `ctx.filter` por tipo desde la paleta (`spriteFilters`), nunca un color escrito en el motor.
 
+## Entrada táctil (SPEC 13)
+
+Todo juego nuevo con motor se puede jugar en un móvil. El reproductor monta el mando (`components/games/touch-pad.tsx`) si la definición declara `touchControls`; solo se ve con `(pointer: coarse)`.
+
+- `constants.ts` exporta `TOUCH_CONTROLS: TouchControls` y `TAP_MAX_PX = 10`; `registry.ts` lo asigna a `touchControls`.
+- Elige la cruceta y 1–2 botones según el juego. Etiquetas cortas en mayúsculas (`DISPARO`, `ROTAR`, `SOLTAR`). `primary` siempre empieza la partida desde la pantalla de inicio.
+- `input(action, pressed)` equivale a la tecla que ya existe:
+  - Acciones mantenidas (girar, mover la pala): se guardan en el mismo estado que las teclas (p. ej. `keys.add("ArrowLeft")`) y se sueltan con `pressed = false`. `setPaused(true)`, `reset()` y `destroy()` las limpian.
+  - Acciones por pulsación (rotar, soltar, girar la serpiente): actúan con cada `pressed = true`. Si deben repetirse al mantener, decláralas en `repeat`: el mando repite (170 ms y luego cada 50 ms), no el motor.
+  - En pausa, cargando o en gameover, `input` no hace nada (igual que las teclas).
+- Tocar el canvas en la pantalla de inicio empieza: `pointerdown`/`pointerup` en el canvas con `pointerType !== "mouse"` y movimiento ≤ `TAP_MAX_PX`. El ratón de escritorio no cambia.
+- Gestos nativos opcionales donde encajen: arrastrar (BLOQUE BUSTER, con `pointermove`, que sirve también para el ratón) o deslizar (SERPENTINA, `SWIPE_MIN_PX = 24`, eje dominante). Quita todos los listeners en `destroy()`.
+- `setInputMode(mode)`: en `"touch"` la pantalla de inicio dice «TOCA LA PANTALLA PARA EMPEZAR» (≥ 24 px internos) y dibuja los botones del mando (`◄ ► ▲ ▼`, `DISPARO`…) en lugar de teclas; la fila «P ESC — PAUSA» desaparece (la pausa es el botón PAUSA del HUD). Usa `◄ ►`, no `◀ ▶`: con la fuente pixel miden distinto que `▲ ▼`. Llama a `draw()` para repintar aunque esté en pausa.
+- `.game-canvas` ya tiene `touch-action: none`: no hace falta `preventDefault` en los gestos.
+
 ## Paso 0 — Refactor de ROCAS al contrato (solo la primera vez)
 
 Aplica solo si `lib/games/types.ts` no existe. Va como paso 0 del plan de la spec, antes de tocar el juego nuevo.
@@ -152,10 +187,11 @@ Aplica solo si `lib/games/types.ts` no existe. Va como paso 0 del plan de la spe
 
 - [ ] `lib/games/<engine>/constants.ts`: dimensiones, física, puntos y `PALETTES` con `clasico`, `neon` y `retro`.
 - [ ] `lib/games/<engine>/entities.ts` (si hay entidades), cada una con `update(dt)` y `draw(ctx, palette)`.
-- [ ] `lib/games/<engine>/engine.ts`: `create<Nombre>Game(canvas, callbacks, options): EngineInstance` con `setSkin`.
+- [ ] `lib/games/<engine>/engine.ts`: `create<Nombre>Game(canvas, callbacks, options): EngineInstance` con `setSkin`, `input` y `setInputMode`.
 - [ ] Assets en `public/games/<engine>/` (si hay).
 - [ ] `lib/data.ts`: valor nuevo en `GameEngine` y `engine: "<engine>"` en la entrada del catálogo. `short` y `long` describen el juego real.
-- [ ] `lib/games/registry.ts`: entrada `<engine>` con `supportsSkins: true`.
+- [ ] `lib/games/registry.ts`: entrada `<engine>` con `supportsSkins: true` y `touchControls`.
+- [ ] Partida completa con emulación táctil (390×844 y 844×390): mando, tocar para empezar y textos táctiles.
 - [ ] Checklist de modo oscuro verificada para las tres skins.
 - [ ] Entrada nueva en `GAMES`: migración `add_game_<slug>` aplicada con MCP y copiada en `supabase/migrations/`. Clase `cover-<slug>` en `app/globals.css`.
 - [ ] `components/game-player.tsx` sin cambios específicos del juego.

@@ -20,6 +20,8 @@ import {
   START_DIRECTION,
   START_LEVEL,
   START_SNAKE,
+  SWIPE_MIN_PX,
+  TAP_MAX_PX,
   W,
   tickMs,
 } from "./constants";
@@ -28,7 +30,13 @@ import type { Cell, Direction, Fruit } from "./entities";
 import { FRUIT_NAMES, FRUIT_SPRITES } from "./sprites";
 import { createCrtLayer } from "../crt-layer";
 import { DEFAULT_SKIN, isSkinId, type SkinId } from "../skins";
-import type { EngineCallbacks, EngineInstance, EngineOptions } from "../types";
+import type {
+  EngineCallbacks,
+  EngineInstance,
+  EngineOptions,
+  InputAction,
+  InputMode,
+} from "../types";
 
 export type SnakePhase = "loading" | "ready" | "playing" | "gameover";
 
@@ -95,6 +103,8 @@ export function createSnakeGame(
   let silhouetteAtlas: HTMLCanvasElement | null = null;
   // Capa CRT prerrenderizada; null si la paleta no la usa.
   let crtLayer = createCrtLayer(W, H, palette);
+  // Modo de entrada: solo cambia los textos de la pantalla de inicio.
+  let inputMode: InputMode = options.inputMode;
   let phase: SnakePhase = "loading";
   let snake: Cell[] = [];
   let direction: Direction = START_DIRECTION;
@@ -224,12 +234,59 @@ export function createSnakeGame(
     }
 
     const turn = TURN_KEYS[key];
-    if (!turn || turnQueue.length >= MAX_TURN_QUEUE) return;
+    if (turn) queueTurn(turn);
+  };
+
+  /** Encola un giro válido (teclado, cruceta o deslizar). */
+  const queueTurn = (turn: Direction) => {
+    if (turnQueue.length >= MAX_TURN_QUEUE) return;
     const last = turnQueue.length > 0 ? turnQueue[turnQueue.length - 1] : direction;
     if (isValidTurn(last, turn)) turnQueue.push(turn);
   };
 
+  // Gestos sobre el canvas (dedo o lápiz; el ratón no cambia): tocar en la
+  // pantalla de inicio empieza y deslizar gira en la dirección dominante.
+  let gesture: { id: number; x: number; y: number; moved: boolean } | null = null;
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === "mouse" || gesture) return;
+    gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Puntero ya liberado: el gesto sigue sin captura.
+    }
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (!gesture || gesture.id !== e.pointerId) return;
+    const dx = e.clientX - gesture.x;
+    const dy = e.clientY - gesture.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > TAP_MAX_PX) gesture.moved = true;
+    if (paused || phase !== "playing") return;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN_PX) return;
+    queueTurn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
+    // El origen se mueve al punto actual: se puede encadenar otro giro sin levantar el dedo.
+    gesture.x = e.clientX;
+    gesture.y = e.clientY;
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (!gesture || gesture.id !== e.pointerId) return;
+    const tapped = !gesture.moved;
+    gesture = null;
+    if (tapped && !paused && phase === "ready") startGame();
+  };
+
+  const onPointerCancel = (e: PointerEvent) => {
+    if (gesture?.id === e.pointerId) gesture = null;
+  };
+
   window.addEventListener("keydown", onKeyDown);
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerCancel);
 
   // ── Update ────────────────────────────────────────────────────────────────
   const update = (dt: number) => {
@@ -392,18 +449,28 @@ export function createSnakeGame(
     ctx.fillStyle = palette.controls;
     ctx.fillText("COME FRUTAS, CRECE Y NO TE MUERDAS", W / 2, 214);
 
-    drawControl(["←", "↑", "→", "↓"], "GIRAR", 388);
-    drawControl(["W", "A", "S", "D"], "GIRAR", 428);
-    drawControl(["P", "ESC"], "PAUSA", 468);
+    const touch = inputMode === "touch";
+    if (touch) {
+      drawControl(["DESLIZA"], "GIRAR", 388);
+      drawControl(["◄", "▲", "►", "▼"], "GIRAR", 428);
+    } else {
+      drawControl(["←", "↑", "→", "↓"], "GIRAR", 388);
+      drawControl(["W", "A", "S", "D"], "GIRAR", 428);
+      drawControl(["P", "ESC"], "PAUSA", 468);
+    }
 
     // Llamada a la acción: único elemento con parpadeo.
     if (Math.floor(performance.now() / 500) % 2 === 0) {
-      ctx.font = `14px ${pixelFont}`;
+      ctx.font = `${touch ? 24 : 14}px ${pixelFont}`;
       ctx.textAlign = "center";
       ctx.fillStyle = palette.cta;
       ctx.shadowColor = palette.cta;
       ctx.shadowBlur = palette.ctaGlow;
-      ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 524);
+      ctx.fillText(
+        touch ? "TOCA LA PANTALLA PARA EMPEZAR" : "PULSA ESPACIO PARA EMPEZAR",
+        W / 2,
+        524,
+      );
     }
     ctx.restore();
   };
@@ -497,7 +564,23 @@ export function createSnakeGame(
       draw(); // repinta aunque el motor esté en pausa
     },
 
+    input(action: InputAction, pressed: boolean) {
+      // Igual que las teclas: en pausa, cargando o en gameover no hace nada.
+      if (!pressed || paused || phase === "loading" || phase === "gameover") return;
+      if (phase === "ready") {
+        if (action === "primary") startGame();
+        return;
+      }
+      if (action !== "primary" && action !== "secondary") queueTurn(action);
+    },
+
+    setInputMode(mode: InputMode) {
+      inputMode = mode;
+      draw(); // repinta los textos aunque el motor esté en pausa
+    },
+
     reset() {
+      gesture = null;
       initGame();
       lastTime = null;
       draw();
@@ -509,6 +592,10 @@ export function createSnakeGame(
       if (rafId !== null) cancelAnimationFrame(rafId);
       rafId = null;
       window.removeEventListener("keydown", onKeyDown);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerup", onPointerUp);
+      canvas.removeEventListener("pointercancel", onPointerCancel);
       // Libera los recursos de la skin.
       silhouetteAtlas = null;
       crtLayer = null;

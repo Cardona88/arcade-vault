@@ -19,6 +19,25 @@ export interface EngineStats {
   extras?: EngineStatExtra[]; // ausente o vacío = nada extra
 }
 
+/** Acción abstracta de entrada (SPEC 13). Cada motor decide qué hace con ella. */
+export type InputAction = "left" | "right" | "up" | "down" | "primary" | "secondary";
+
+/** "touch" si el puntero principal es grueso: (pointer: coarse). */
+export type InputMode = "keyboard" | "touch";
+
+export type DpadDirection = "left" | "right" | "up" | "down";
+
+export interface TouchActionButton {
+  action: "primary" | "secondary";
+  label: string; // texto del botón. Ej.: "DISPARO"
+}
+
+export interface TouchControls {
+  dpad: DpadDirection[]; // direcciones visibles en la cruceta
+  buttons: TouchActionButton[]; // 1 o 2; el primero es siempre "primary"
+  repeat?: InputAction[]; // acciones con autorrepetición al mantener
+}
+
 export interface EngineCallbacks {
   onStats: (stats: EngineStats) => void; // solo cuando algún valor cambia
   onGameOver: (finalScore: number) => void; // una vez por partida
@@ -33,10 +52,16 @@ export interface EngineInstance {
   /** Cambia la paleta en caliente, sin reiniciar la partida y repintando aunque esté en pausa.
    *  Obligatorio si la definición declara supportsSkins: true. */
   setSkin?: (skin: SkinId) => void;
+  /** pressed = true al pulsar (y en cada repetición), false al soltar.
+   *  Obligatorio si la definición declara touchControls. */
+  input?: (action: InputAction, pressed: boolean) => void;
+  /** Cambia los textos de inicio en caliente y repinta. Obligatorio si declara touchControls. */
+  setInputMode?: (mode: InputMode) => void;
 }
 
 export interface EngineOptions {
   skin: SkinId;
+  inputMode: InputMode;
 }
 
 export interface EngineDefinition {
@@ -51,4 +76,6 @@ export interface EngineDefinition {
   hasLives: boolean; // false = el HUD muestra "—" en Vidas
   /** true = el reproductor muestra el selector de skin. */
   supportsSkins: boolean;
+  /** Mando virtual del juego. Ausente = el reproductor no muestra mando. */
+  touchControls?: TouchControls;
 }

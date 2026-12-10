@@ -2,6 +2,7 @@
 // iniciales y ajustables en la revisión visual (ver specs/09).
 
 import type { SkinId } from "../skins";
+import type { TouchControls } from "../types";
 
 // ── Canvas y grilla ─────────────────────────────────────────────────────────
 export const W = 800;
@@ -37,6 +38,16 @@ export const tickMs = (level: number): number =>
 // ── Puntuación ──────────────────────────────────────────────────────────────
 export const POINTS_PER_FRUIT = 10; // × nivel
 export const MAX_SCORE = 10_000_000;
+
+// ── Controles táctiles (SPEC 13) ────────────────────────────────────────────
+export const TOUCH_CONTROLS: TouchControls = {
+  dpad: ["up", "down", "left", "right"],
+  buttons: [{ action: "primary", label: "EMPEZAR" }],
+};
+/** Movimiento máximo (px CSS) para que un toque cuente como «tocar». */
+export const TAP_MAX_PX = 10;
+/** Desplazamiento mínimo (px CSS) para que un gesto cuente como «deslizar». */
+export const SWIPE_MIN_PX = 24;
 
 // ── Assets ──────────────────────────────────────────────────────────────────
 export const ASSETS = {

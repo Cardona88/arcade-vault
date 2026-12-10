@@ -2,7 +2,7 @@
 
 Inventario de los juegos del catálogo, cruzando la tabla `games` de Supabase con el código (`lib/data.ts` y `lib/games/registry.ts`).
 
-_Actualizado: 02/12/2026._
+_Actualizado: 09/12/2026._
 
 ## Resumen
 
@@ -10,6 +10,7 @@ _Actualizado: 02/12/2026._
 - **Implementados con motor real:** 4 (ROCAS, CAÍDA, BLOQUE BUSTER y SERPENTINA).
 - **Con arena simulada (sin motor):** 4 (GLOTÓN, INVASORES, RANARIA y DUELO PIXEL).
 - **Con skins (`clasico`, `neon`, `retro`):** 3 (ROCAS, BLOQUE BUSTER y SERPENTINA). CAÍDA aún no tiene.
+- **Con controles táctiles (SPEC 13):** los 4 con motor. La arena simulada no tiene mando.
 
 ## Juegos implementados (motor real en canvas)
 
@@ -25,12 +26,14 @@ _Actualizado: 02/12/2026._
 - **Descripción:** nave triangular en gravedad cero; rota, propulsa y dispara para partir asteroides en fragmentos. Power-up verde de disparo triple.
 - **Código:** `lib/games/asteroids/` (`constants.ts`, `entities.ts`, `engine.ts`).
 - **Skins:** `clasico` (por defecto, blanco sobre negro sin glow), `neon` (paleta original del vault con glow) y `retro` (fósforo verde con scanlines y viñeta). Paletas en `PALETTES` de `constants.ts`; selector en el reproductor, guardado en `localStorage` (`av_skin_rocas`). Spec: `specs/10-skins-rocas.md`.
+- **Táctil:** cruceta `◄ ► ▲` (girar y propulsar, mantenidas) y botón DISPARO (un disparo por pulsación; también empieza). Multitáctil: se pueden mantener ▲, un giro y DISPARO a la vez. Tocar el canvas empieza.
 - **Referencia original:** `references/started-games/02-asteroids`.
 
 ### CAÍDA (tetris)
 
 - **Descripción:** encaja piezas geométricas y limpia líneas; la velocidad sube cada 10 líneas.
 - **Código:** `lib/games/tetris/` (`constants.ts`, `entities.ts`, `engine.ts`).
+- **Táctil:** cruceta `◄ ► ▼` con autorrepetición del mando (170 ms y luego cada 50 ms), ROTAR (también empieza) y SOLTAR. Tocar el canvas empieza. El panel lateral muestra los botones del mando en táctil.
 - **Referencia original:** `references/started-games/03-tetris`.
 
 ### BLOQUE BUSTER (arkanoid)
@@ -38,6 +41,7 @@ _Actualizado: 02/12/2026._
 - **Descripción:** paleta y núcleo de plasma para destruir muros de bloques; cada nivel cambia la grilla.
 - **Código:** `lib/games/arkanoid/` (`constants.ts`, `entities.ts`, `engine.ts`, `levels.ts`, `render.ts`, `sprites.ts`).
 - **Skins:** `clasico` (por defecto, vectorial: bloques planos de arcoíris con 2 px de separación, paleta gris y pelota cuadrada, sin glow), `neon` (el spritesheet de siempre con glow cian en paleta y pelota; el bloque gris lleva `brightness(1.2)` para llegar a 3:1) y `retro` (vectorial en dos tonos de fósforo verde; los 7 tipos de bloque se distinguen por tono y patrón: sólido, rayas, puntos o contorno; scanlines y viñeta). Clave `render` de la paleta: `sprites` o `vector` (`render.ts`). Solo `neon` espera al spritesheet. Guardado en `localStorage` (`av_skin_bloque-buster`). Spec: `specs/11-skins-bloque-buster.md`.
+- **Táctil:** arrastrar el dedo sobre el canvas mueve la paleta (`pointermove`, igual que el ratón), cruceta `◄ ►` mantenida y LANZAR para empezar. Tocar el canvas empieza.
 - **Assets:** `public/games/arkanoid/` (`spritesheet-breakout.png`, `sounds/`).
 - **Referencia original:** `references/started-games/04-arkanoid`.
 
@@ -46,10 +50,11 @@ _Actualizado: 02/12/2026._
 - **Descripción:** serpiente de luz que devora frutas pixeladas; cada cinco frutas sube el nivel y la velocidad.
 - **Código:** `lib/games/snake/` (`constants.ts`, `entities.ts`, `engine.ts`, `sprites.ts`).
 - **Skins:** `clasico` (por defecto: serpiente gris con cabeza blanca, fruta cuadrada verde de 13 px, sin glow), `neon` (la paleta original con las 22 frutas pixel-art y glow) y `retro` (fósforo verde, frutas en silueta tintada desde un atlas prerrenderizado con `source-in`, scanlines y viñeta). Clave `fruitStyle` de la paleta: `square`, `sprite` o `silhouette`. Guardado en `localStorage` (`av_skin_serpentina`). Spec: `specs/12-skins-serpentina.md`.
+- **Táctil:** cruceta de 4 direcciones, deslizar sobre el canvas (≥ 24 px, eje dominante, se pueden encadenar giros sin levantar el dedo) y EMPEZAR. Tocar el canvas empieza.
 - **Assets:** `public/games/snake/fruits.png`.
 - **Referencia original:** ninguna (creado a partir de una descripción).
 
-Todos los motores usan resolución interna 800×600 y se registran en `ENGINES` (`lib/games/registry.ts`). `asteroids`, `arkanoid` y `snake` tienen `supportsSkins: true`; `tetris` sigue con su paleta fija hasta tener su propia spec de skins.
+Todos los motores usan resolución interna 800×600 y se registran en `ENGINES` (`lib/games/registry.ts`). `asteroids`, `arkanoid` y `snake` tienen `supportsSkins: true`; `tetris` sigue con su paleta fija hasta tener su propia spec de skins. Los cuatro declaran `touchControls` (mando virtual, SPEC 13), exportado como `TOUCH_CONTROLS` desde su `constants.ts`.
 
 ## Juegos pendientes (arena simulada)
 

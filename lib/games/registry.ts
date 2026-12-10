@@ -3,9 +3,13 @@
 
 import type { GameEngine } from "@/lib/data";
 import { createArkanoidGame } from "./arkanoid/engine";
+import { TOUCH_CONTROLS as ARKANOID_TOUCH } from "./arkanoid/constants";
 import { createAsteroidsGame } from "./asteroids/engine";
+import { TOUCH_CONTROLS as ASTEROIDS_TOUCH } from "./asteroids/constants";
 import { createSnakeGame } from "./snake/engine";
+import { TOUCH_CONTROLS as SNAKE_TOUCH } from "./snake/constants";
 import { createTetrisGame } from "./tetris/engine";
+import { TOUCH_CONTROLS as TETRIS_TOUCH } from "./tetris/constants";
 import type { EngineDefinition } from "./types";
 
 export const ENGINES: Record<GameEngine, EngineDefinition> = {
@@ -16,6 +20,7 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     label: "Juego ROCAS",
     hasLives: true,
     supportsSkins: true,
+    touchControls: ASTEROIDS_TOUCH,
   },
   tetris: {
     create: createTetrisGame,
@@ -24,6 +29,7 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     label: "Juego CAÍDA",
     hasLives: false,
     supportsSkins: false,
+    touchControls: TETRIS_TOUCH,
   },
   arkanoid: {
     create: createArkanoidGame,
@@ -32,6 +38,7 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     label: "Juego BLOQUE BUSTER",
     hasLives: true,
     supportsSkins: true,
+    touchControls: ARKANOID_TOUCH,
   },
   snake: {
     create: createSnakeGame,
@@ -40,5 +47,6 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     label: "Juego SERPENTINA",
     hasLives: false,
     supportsSkins: true,
+    touchControls: SNAKE_TOUCH,
   },
 };
