@@ -6,7 +6,14 @@
 // reproductor React mediante callbacks. No dibuja overlay de GAME OVER ni de
 // pausa: de eso se encarga el reproductor.
 
-import type { EngineCallbacks, EngineInstance, EngineStats } from "../types";
+import type {
+  EngineCallbacks,
+  EngineInstance,
+  EngineOptions,
+  EngineStats,
+  InputAction,
+  InputMode,
+} from "../types";
 import {
   BASE_DROP_INTERVAL,
   BLOCK,
@@ -34,6 +41,7 @@ import {
   SOFT_DROP_POINTS,
   START_LEVEL,
   W,
+  TAP_MAX_PX,
 } from "./constants";
 import {
   type Board,
@@ -66,6 +74,7 @@ const dropIntervalFor = (level: number): number =>
 export function createTetrisGame(
   canvas: HTMLCanvasElement,
   callbacks: EngineCallbacks,
+  options: EngineOptions,
 ): EngineInstance {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("createTetrisGame: el canvas no tiene contexto 2D");
@@ -78,6 +87,8 @@ export function createTetrisGame(
     getComputedStyle(canvas).getPropertyValue("--pixel").trim() || FALLBACK_PIXEL_FONT;
 
   // ── Estado de la instancia ────────────────────────────────────────────────
+  // Modo de entrada: solo cambia los textos de la pantalla de inicio.
+  let inputMode: InputMode = options.inputMode;
   let phase: TetrisPhase = "ready";
   let board: Board = createBoard();
   let current: Piece = randomPiece();
@@ -201,11 +212,7 @@ export function createTetrisGame(
     if (paused || phase === "gameover") return;
 
     if (phase === "ready") {
-      if ((e.code === "Enter" || e.code === "NumpadEnter") && !e.repeat) {
-        initGame("playing");
-        lastTime = null;
-        emitStats();
-      }
+      if ((e.code === "Enter" || e.code === "NumpadEnter") && !e.repeat) start();
       return;
     }
 
@@ -232,7 +239,45 @@ export function createTetrisGame(
     emitStats();
   };
 
+  /** Pantalla de inicio → partida (Enter, ROTAR o tocar el canvas). */
+  const start = () => {
+    if (paused || phase !== "ready") return;
+    initGame("playing");
+    lastTime = null;
+    emitStats();
+  };
+
+  // Tocar el canvas en la pantalla de inicio empieza (el ratón no cambia).
+  let tap: { id: number; x: number; y: number; moved: boolean } | null = null;
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === "mouse" || tap) return;
+    tap = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (!tap || tap.id !== e.pointerId) return;
+    if (Math.max(Math.abs(e.clientX - tap.x), Math.abs(e.clientY - tap.y)) > TAP_MAX_PX) {
+      tap.moved = true;
+    }
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (!tap || tap.id !== e.pointerId) return;
+    const tapped = !tap.moved;
+    tap = null;
+    if (tapped) start();
+  };
+
+  const onPointerCancel = (e: PointerEvent) => {
+    if (tap?.id === e.pointerId) tap = null;
+  };
+
   window.addEventListener("keydown", onKeyDown);
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerCancel);
 
   // ── Update ────────────────────────────────────────────────────────────────
   const update = (dt: number) => {
@@ -338,6 +383,13 @@ export function createTetrisGame(
     ["ESPACIO", "SOLTAR"],
     ["P ESC", "PAUSA"],
   ];
+  // En táctil, los botones del mando (la pausa es el botón PAUSA del HUD).
+  const PANEL_CONTROLS_TOUCH: [string, string][] = [
+    ["◄ ►", "MOVER"],
+    ["ROTAR", "ROTAR"],
+    ["▼", "BAJAR"],
+    ["SOLTAR", "SOLTAR"],
+  ];
 
   const drawPanel = () => {
     ctx.save();
@@ -358,13 +410,15 @@ export function createTetrisGame(
 
     drawLabel("CONTROLES", x, 372);
     ctx.font = `9px ${pixelFont}`;
-    PANEL_CONTROLS.forEach(([keysLabel, action], i) => {
-      const y = 400 + i * 24;
-      ctx.fillStyle = COLORS.text;
-      ctx.fillText(keysLabel, x, y);
-      ctx.fillStyle = COLORS.dim;
-      ctx.fillText(action, x + 110, y);
-    });
+    (inputMode === "touch" ? PANEL_CONTROLS_TOUCH : PANEL_CONTROLS).forEach(
+      ([keysLabel, action], i) => {
+        const y = 400 + i * 24;
+        ctx.fillStyle = COLORS.text;
+        ctx.fillText(keysLabel, x, y);
+        ctx.fillStyle = COLORS.dim;
+        ctx.fillText(action, x + 110, y);
+      },
+    );
     ctx.restore();
   };
 
@@ -420,20 +474,32 @@ export function createTetrisGame(
     ctx.fillText("ENCAJA LAS PIEZAS Y LIMPIA LÍNEAS", W / 2, 195);
 
     // Controles
-    drawControl(["←", "→"], "MOVER", 252);
-    drawControl(["↑", "X"], "ROTAR", 294);
-    drawControl(["↓"], "BAJAR", 336);
-    drawControl(["ESPACIO"], "SOLTAR", 378);
-    drawControl(["P", "ESC"], "PAUSA", 420);
+    const touch = inputMode === "touch";
+    if (touch) {
+      drawControl(["◄", "►"], "MOVER", 252);
+      drawControl(["ROTAR"], "ROTAR", 294);
+      drawControl(["▼"], "BAJAR", 336);
+      drawControl(["SOLTAR"], "SOLTAR", 378);
+    } else {
+      drawControl(["←", "→"], "MOVER", 252);
+      drawControl(["↑", "X"], "ROTAR", 294);
+      drawControl(["↓"], "BAJAR", 336);
+      drawControl(["ESPACIO"], "SOLTAR", 378);
+      drawControl(["P", "ESC"], "PAUSA", 420);
+    }
 
     // Llamada a la acción: único elemento con parpadeo.
     if (Math.floor(performance.now() / 500) % 2 === 0) {
       ctx.textAlign = "center";
-      ctx.font = `14px ${pixelFont}`;
+      ctx.font = `${touch ? 24 : 14}px ${pixelFont}`;
       ctx.fillStyle = COLORS.accent;
       ctx.shadowColor = COLORS.accent;
       ctx.shadowBlur = GLOW_BLUR;
-      ctx.fillText("PULSA ENTER PARA EMPEZAR", W / 2, 500);
+      ctx.fillText(
+        touch ? "TOCA LA PANTALLA PARA EMPEZAR" : "PULSA ENTER PARA EMPEZAR",
+        W / 2,
+        500,
+      );
     }
 
     ctx.restore();
@@ -489,7 +555,29 @@ export function createTetrisGame(
       endGame();
     },
 
+    input(action: InputAction, pressed: boolean) {
+      // Cada pulsación (y cada repetición del mando) actúa una vez, como keydown.
+      if (!pressed || paused || phase === "gameover") return;
+      if (phase === "ready") {
+        if (action === "primary") start();
+        return;
+      }
+      if (action === "left") move(-1);
+      else if (action === "right") move(1);
+      else if (action === "down") softDrop();
+      else if (action === "primary") rotate();
+      else if (action === "secondary") hardDrop();
+      else return;
+      emitStats();
+    },
+
+    setInputMode(mode: InputMode) {
+      inputMode = mode;
+      draw(); // repinta los textos aunque el motor esté en pausa
+    },
+
     reset() {
+      tap = null;
       initGame("ready");
       lastTime = null;
       draw();
@@ -501,6 +589,10 @@ export function createTetrisGame(
       if (rafId !== null) cancelAnimationFrame(rafId);
       rafId = null;
       window.removeEventListener("keydown", onKeyDown);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerup", onPointerUp);
+      canvas.removeEventListener("pointercancel", onPointerCancel);
     },
   };
 }

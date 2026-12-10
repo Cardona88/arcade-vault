@@ -9,6 +9,7 @@ import { TOUCH_CONTROLS as ASTEROIDS_TOUCH } from "./asteroids/constants";
 import { createSnakeGame } from "./snake/engine";
 import { TOUCH_CONTROLS as SNAKE_TOUCH } from "./snake/constants";
 import { createTetrisGame } from "./tetris/engine";
+import { TOUCH_CONTROLS as TETRIS_TOUCH } from "./tetris/constants";
 import type { EngineDefinition } from "./types";
 
 export const ENGINES: Record<GameEngine, EngineDefinition> = {
@@ -28,6 +29,7 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     label: "Juego CAÍDA",
     hasLives: false,
     supportsSkins: false,
+    touchControls: TETRIS_TOUCH,
   },
   arkanoid: {
     create: createArkanoidGame,

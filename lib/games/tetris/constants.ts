@@ -2,6 +2,21 @@
 // desde references/started-games/03-tetris/game.js; las de canvas, layout y
 // colores son nuevas del port.
 
+import type { TouchControls } from "../types";
+
+// ── Controles táctiles (SPEC 13) ────────────────────────────────────────────
+// La autorrepetición de ◄ ► ▼ la hace el mando, como la repetición del teclado.
+export const TOUCH_CONTROLS: TouchControls = {
+  dpad: ["left", "right", "down"],
+  buttons: [
+    { action: "primary", label: "ROTAR" },
+    { action: "secondary", label: "SOLTAR" },
+  ],
+  repeat: ["left", "right", "down"],
+};
+/** Movimiento máximo (px CSS) para que un toque cuente como «tocar». */
+export const TAP_MAX_PX = 10;
+
 // ── Canvas y layout ─────────────────────────────────────────────────────────
 export const W = 800;
 export const H = 600;
