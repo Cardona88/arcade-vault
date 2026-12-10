@@ -7,11 +7,14 @@ import type {
   EngineDefinition,
   EngineInstance,
   EngineStats,
+  InputAction,
 } from "@/lib/games/types";
+import { useInputMode } from "@/components/games/use-input-mode";
 
 export interface EngineCanvasHandle {
   end: () => void;
   reset: () => void;
+  input: (action: InputAction, pressed: boolean) => void;
 }
 
 export function EngineCanvas({
@@ -33,17 +36,21 @@ export function EngineCanvas({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<EngineInstance | null>(null);
+  const inputMode = useInputMode();
   // Callbacks más recientes; el motor se crea una sola vez y los lee de aquí.
   const callbacksRef = useRef<EngineCallbacks>({ onStats, onGameOver, onPauseRequest });
   // Estado de pausa más reciente, para aplicarlo si el motor se recrea.
   const pausedRef = useRef(paused);
-  // Skin más reciente, para crear el motor con ella sin recrearlo al cambiarla.
+  // Skin y modo de entrada más recientes, para crear el motor con ellos sin
+  // recrearlo al cambiarlos.
   const skinRef = useRef(skin);
+  const inputModeRef = useRef(inputMode);
 
   useEffect(() => {
     callbacksRef.current = { onStats, onGameOver, onPauseRequest };
     pausedRef.current = paused;
     skinRef.current = skin;
+    inputModeRef.current = inputMode;
   });
 
   useEffect(() => {
@@ -56,7 +63,7 @@ export function EngineCanvas({
         onGameOver: (n) => callbacksRef.current.onGameOver(n),
         onPauseRequest: () => callbacksRef.current.onPauseRequest(),
       },
-      { skin: skinRef.current, inputMode: "keyboard" },
+      { skin: skinRef.current, inputMode: inputModeRef.current },
     );
     game.setPaused(pausedRef.current);
     gameRef.current = game;
@@ -74,11 +81,16 @@ export function EngineCanvas({
     gameRef.current?.setSkin?.(skin);
   }, [skin]);
 
+  useEffect(() => {
+    gameRef.current?.setInputMode?.(inputMode);
+  }, [inputMode]);
+
   useImperativeHandle(
     ref,
     () => ({
       end: () => gameRef.current?.end(),
       reset: () => gameRef.current?.reset(),
+      input: (action, pressed) => gameRef.current?.input?.(action, pressed),
     }),
     [],
   );
