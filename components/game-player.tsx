@@ -58,6 +58,28 @@ export function GamePlayer({ game }: { game: Game }) {
     return () => clearInterval(t);
   }, [hasEngine, over, paused]);
 
+  // Pausa automática (SPEC 13): al ocultar la pestaña o girar el dispositivo.
+  // Nunca reanuda sola; con el modal de fin abierto no hay nada que pausar.
+  const overRef = useRef(over);
+  useEffect(() => {
+    overRef.current = over;
+  });
+  useEffect(() => {
+    const pause = () => {
+      if (!overRef.current) setPaused(true);
+    };
+    const onVisibility = () => {
+      if (document.hidden) pause();
+    };
+    const orientation = window.matchMedia("(orientation: portrait)");
+    document.addEventListener("visibilitychange", onVisibility);
+    orientation.addEventListener("change", pause);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      orientation.removeEventListener("change", pause);
+    };
+  }, []);
+
   useEffect(() => {
     if (!showSkins) return;
     let saved: string | null = null;
