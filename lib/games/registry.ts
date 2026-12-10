@@ -5,6 +5,7 @@ import type { GameEngine } from "@/lib/data";
 import { createArkanoidGame } from "./arkanoid/engine";
 import { TOUCH_CONTROLS as ARKANOID_TOUCH } from "./arkanoid/constants";
 import { createAsteroidsGame } from "./asteroids/engine";
+import { TOUCH_CONTROLS as ASTEROIDS_TOUCH } from "./asteroids/constants";
 import { createSnakeGame } from "./snake/engine";
 import { TOUCH_CONTROLS as SNAKE_TOUCH } from "./snake/constants";
 import { createTetrisGame } from "./tetris/engine";
@@ -18,6 +19,7 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     label: "Juego ROCAS",
     hasLives: true,
     supportsSkins: true,
+    touchControls: ASTEROIDS_TOUCH,
   },
   tetris: {
     create: createTetrisGame,

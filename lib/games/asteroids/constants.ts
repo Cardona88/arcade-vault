@@ -2,6 +2,7 @@
 // references/started-games/02-asteroids/game.js.
 
 import type { SkinId } from "../skins";
+import type { TouchControls } from "../types";
 
 // ── Canvas ──────────────────────────────────────────────────────────────────
 export const W = 800;
@@ -68,6 +69,14 @@ export const PARTICLE_MAX_LIFE = 1.1;
 export const SHIP_EXPLOSION_PARTICLES = 14;
 /** Partículas por explosión de asteroide = tamaño × este factor. */
 export const ASTEROID_PARTICLES_PER_SIZE = 5;
+
+// ── Controles táctiles (SPEC 13) ────────────────────────────────────────────
+export const TOUCH_CONTROLS: TouchControls = {
+  dpad: ["left", "right", "up"],
+  buttons: [{ action: "primary", label: "DISPARO" }],
+};
+/** Movimiento máximo (px CSS) para que un toque cuente como «tocar». */
+export const TAP_MAX_PX = 10;
 
 // ── Skins (SPEC 10) ─────────────────────────────────────────────────────────
 // Único lugar del motor con colores escritos a mano. Las entidades y el motor
