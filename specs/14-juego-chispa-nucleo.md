@@ -1,6 +1,6 @@
 # SPEC GJ-01 — CHISPA: núcleo jugable en `/juegos/chispa/jugar`
 
-> **Estado:** Borrador
+> **Estado:** Aprobado
 > **Depende de:** SPEC 05, SPEC 06, SPEC 07
 > **Fecha:** 2026-11-28
 > **Tema:** Frogger: Cruza la carretera y el río sin convertirte en papilla.
