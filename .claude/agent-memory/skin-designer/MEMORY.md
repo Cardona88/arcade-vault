@@ -33,3 +33,10 @@
 - Lección: en `clasico` cuerpo `#d0d0d0` vs fruta `#33ff66` da 1.15:1; usar `#a0a0a0` (1.95:1). Sin PIL en el entorno: el contraste de sprites PNG se mide en el navegador.
 - Contraste clasico con colores planos: comprobar pares ADYACENTES por nivel (levels.ts); verde/naranja/gris/azul/violeta con luminancias similares dan <1.3; ajustar luminancia, no solo tono.
 - No usar `pkill` ni `cat` sin entrada en Bash (el clasificador lo bloquea / se cuelga). PIL no está instalado: no se pueden muestrear sprites desde aquí; se miden en el navegador (getImageData). Capa CRT compartida en `lib/games/crt-layer.ts` (`createCrtLayer(W, H, palette)`); reutilizarla en specs nuevas.
+
+## Actualización 2026-12-10 (CHISPA y CAÍDA)
+
+- Auditoría: ROCAS, BLOQUE BUSTER y SERPENTINA con las 3 skins implementadas; CAÍDA y CHISPA sin skins (`supportsSkins: false`, `COLORS` fijo). `specs/15-skins-chispa-caida.md` (Borrador) las cubre a las dos con una sola spec; al implementarla los 5 motores tendrán skins.
+- Hallazgo: `nodeOff` `#4a4f70` de CHISPA da 2.64:1 en `neon` (< 3); la spec lo sube a `#8a8fb5`, único cambio visible de `neon`. Pares de piezas de CAÍDA con luminancia casi igual (T/J 1.00) se aceptan por silueta (punto 4 de la checklist en ⚠️, pendiente de que el usuario lo confirme).
+- Lección: las specs de game-jam de CHISPA (02, 03) no mencionan skins; si se implementan antes que la 15, deben usar `PALETTES`.
+- Con scanlines (×0.78) y viñeta (hasta ×0.55 en esquinas), `#46d65a` cae a 3.59:1 en el borde del pozo y 2.56:1 en el extremo de la esquina: no poner elementos de juego en las esquinas.
