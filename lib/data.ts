@@ -3,7 +3,7 @@
 export type GameCategory = "ARCADE" | "PUZZLE" | "SHOOTER" | "VERSUS";
 export type GameColor = "cyan" | "magenta" | "yellow" | "green";
 /** Motor jugable real. Ausente = arena simulada. */
-export type GameEngine = "asteroids" | "tetris" | "arkanoid" | "snake";
+export type GameEngine = "asteroids" | "tetris" | "arkanoid" | "snake" | "chispa";
 
 export interface Game {
   id: string; // slug usado en la URL
@@ -67,6 +67,18 @@ export const GAMES: Game[] = [
     engine: "snake",
   },
   {
+    id: "chispa",
+    title: "CHISPA",
+    short: "Cruza la autopista y el canal de plasma.",
+    long: "Eres una chispa de energía. Salta entre coches y camiones, sube a las placas del canal y enciende los cinco nodos antes de que se agote el tiempo. Congela el tráfico con el APAGÓN.",
+    cat: "ARCADE",
+    cover: "cover-chispa",
+    color: "yellow",
+    best: 9800, // dato de muestra
+    plays: "0.4K", // dato de muestra
+    engine: "chispa",
+  },
+  {
     id: "gloton",
     title: "GLOTÓN",
     short: "Devora puntos y escapa de los fantasmas.",
@@ -124,10 +136,4 @@ export const GAMES: Game[] = [
   },
 ];
 
-export const CATS: ("TODOS" | GameCategory)[] = [
-  "TODOS",
-  "ARCADE",
-  "PUZZLE",
-  "SHOOTER",
-  "VERSUS",
-];
+export const CATS: ("TODOS" | GameCategory)[] = ["TODOS", "ARCADE", "PUZZLE", "SHOOTER", "VERSUS"];

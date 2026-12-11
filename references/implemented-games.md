@@ -2,15 +2,15 @@
 
 Inventario de los juegos del catálogo, cruzando la tabla `games` de Supabase con el código (`lib/data.ts` y `lib/games/registry.ts`).
 
-_Actualizado: 09/12/2026._
+_Actualizado: 11/12/2026._
 
 ## Resumen
 
-- **Juegos en la base de datos:** 8 (tabla `games`).
-- **Implementados con motor real:** 4 (ROCAS, CAÍDA, BLOQUE BUSTER y SERPENTINA).
+- **Juegos en la base de datos:** 9 (tabla `games`).
+- **Implementados con motor real:** 5 (ROCAS, CAÍDA, BLOQUE BUSTER, SERPENTINA y CHISPA).
 - **Con arena simulada (sin motor):** 4 (GLOTÓN, INVASORES, RANARIA y DUELO PIXEL).
-- **Con skins (`clasico`, `neon`, `retro`):** 3 (ROCAS, BLOQUE BUSTER y SERPENTINA). CAÍDA aún no tiene.
-- **Con controles táctiles (SPEC 13):** los 4 con motor. La arena simulada no tiene mando.
+- **Con skins (`clasico`, `neon`, `retro`):** 3 (ROCAS, BLOQUE BUSTER y SERPENTINA). CAÍDA y CHISPA aún no tienen.
+- **Con controles táctiles (SPEC 13):** ROCAS, CAÍDA, BLOQUE BUSTER y SERPENTINA. CHISPA aún no tiene mando. La arena simulada no tiene mando.
 
 ## Juegos implementados (motor real en canvas)
 
@@ -20,6 +20,7 @@ _Actualizado: 09/12/2026._
 | CAÍDA         | `caida`         | `tetris`             | PUZZLE    | No    | —                           | `specs/07-juego-tetris-caida.md`         | 2              | 1 164             |
 | BLOQUE BUSTER | `bloque-buster` | `arkanoid`           | ARCADE    | Sí    | clasico, neon, retro (SPEC 11) | `specs/08-juego-arkanoid-bloque-buster.md` | 2            | 2 080             |
 | SERPENTINA    | `serpentina`    | `snake`              | ARCADE    | No    | clasico, neon, retro (SPEC 12) | `specs/09-juego-snake-serpentina.md`     | 2              | 420               |
+| CHISPA        | `chispa`        | `chispa`             | ARCADE    | Sí    | —                           | `specs/14-juego-chispa-nucleo.md`        | 1              | 10                |
 
 ### ROCAS (asteroids)
 
@@ -54,7 +55,15 @@ _Actualizado: 09/12/2026._
 - **Assets:** `public/games/snake/fruits.png`.
 - **Referencia original:** ninguna (creado a partir de una descripción).
 
-Todos los motores usan resolución interna 800×600 y se registran en `ENGINES` (`lib/games/registry.ts`). `asteroids`, `arkanoid` y `snake` tienen `supportsSkins: true`; `tetris` sigue con su paleta fija hasta tener su propia spec de skins. Los cuatro declaran `touchControls` (mando virtual, SPEC 13), exportado como `TOUCH_CONTROLS` desde su `constants.ts`.
+### CHISPA (chispa)
+
+- **Descripción:** una chispa de energía cruza una autopista (filas 6–10) y un canal de plasma (filas 1–4) saltando por una cuadrícula de 16×12 hasta encender 5 nodos. 3 vidas, 30 s por cruce y APAGÓN (`Espacio` con la barra llena congela tráfico y placas 2,5 s). Cada ciclo de 5 nodos sube la velocidad.
+- **Código:** `lib/games/chispa/` (`constants.ts`, `entities.ts`, `engine.ts`). Gráficos vectoriales, sin assets.
+- **Extras del HUD:** `Tiempo`, `Nodos` y `Apagón`.
+- **Pendiente:** skins y controles táctiles. El juego se diseñó en game-jam en 3 specs: núcleo (SPEC 14, implementada), contenido y pulido (en `specs/game-jam/chispa/`).
+- **Referencia original:** ninguna (game-jam con el tema Frogger).
+
+Todos los motores usan resolución interna 800×600 y se registran en `ENGINES` (`lib/games/registry.ts`). `asteroids`, `arkanoid` y `snake` tienen `supportsSkins: true`; `tetris` y `chispa` siguen con su paleta fija hasta tener su propia spec de skins. Los cuatro primeros declaran `touchControls` (mando virtual, SPEC 13), exportado como `TOUCH_CONTROLS` desde su `constants.ts`.
 
 ## Juegos pendientes (arena simulada)
 
