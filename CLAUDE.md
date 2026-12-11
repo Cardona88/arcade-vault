@@ -30,6 +30,7 @@ Toda funcionalidad grande empieza con una spec en `specs/NN-slug.md` (numeradas,
 
 - `/spec <descripción>` — diseña una spec nueva en estado Borrador (skill en `.agents/skills/spec/`, enlazada desde `.claude/skills/spec`).
 - `/spec-impl <NN-spec>` — implementa una spec **Aprobada**: crea la rama `spec-NN-slug` (automático según `specs/.spec-config.yml`) y avanza paso a paso. Al terminar, la spec se marca como `Implementado` y la rama se fusiona a `main`.
+- `/spec-impl-game <NN-spec>` — skill propia (`.claude/skills/spec-impl-game/`) para specs de juegos: sigue el mismo flujo que `/spec-impl` (inyecta su `SKILL.md`) y, al terminar el último paso, lanza en secuencia el subagente `skin-designer` y después `mobile-porter`. No hace commits ni merges.
 - `/new-game <carpeta de references/started-games/ o descripción>` — skill propia (`.claude/skills/new-game/`) que genera la spec de un juego nuevo integrado con el reproductor, el HUD y el leaderboard. Usa `template.md` y `engine-contract.md` de esa carpeta. Se implementa después con `/spec-impl`.
 - Las skills `spec` y `spec-impl` vienen de `Klerith/fernando-skills` (`skills-lock.json`); se instalan con `npx skills@latest add Klerith/fernando-skills`.
 - Commits en formato Conventional Commits (`feat(snake): …`, `fix(player): …`, `docs(spec): …`).
@@ -38,6 +39,7 @@ Toda funcionalidad grande empieza con una spec en `specs/NN-slug.md` (numeradas,
 
 - Usa siempre `/frontend-design` para diseñar la interfaz de usuario.
 - Para juegos nuevos, usa `/new-game` en lugar de `/spec`.
+- Para implementar specs de juegos, usa `/spec-impl-game` en lugar de `/spec-impl`.
 - Para explorar juegos a partir de un tema, usa el subagente `game-jam` (`.claude/agents/game-jam.md`): diseña un juego y lo divide en 3 specs encadenadas en `specs/game-jam/<game-id>/` (`01-nucleo.md`, `02-contenido.md`, `03-pulido.md`, completas en formato SPEC 07–09, más `pitch.md`), en Borrador y para revisión. Se mueven en orden a `specs/NN-…` antes de `/spec-impl`.
 - Para decidir qué juego añadir, usa antes el subagente `game-planner` (`.claude/agents/game-planner.md`). Tiene memoria de proyecto en `.claude/agent-memory/game-planner/` (registro de sugerencias y decisiones, versionado con git).
 - Para revisar el sitio en móvil, usa el subagente `mobile-porter` (`.claude/agents/mobile-porter.md`): audita la web móvil (360–430 px, vertical y horizontal) y la experiencia de juego táctil según el contrato de la SPEC 13, y diseña lo que falte en una spec en Borrador (`specs/NN-movil-…`) para `/spec-impl`. Memoria de proyecto en `.claude/agent-memory/mobile-porter/` (estado y registro de hallazgos).
