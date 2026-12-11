@@ -7,6 +7,7 @@
 import {
   BLACKOUT_S,
   CELL,
+  CHISPA_HITBOX,
   COLORS,
   CROSS_TIME_S,
   CYCLE_BONUS,
@@ -19,25 +20,32 @@ import {
   LIVES_START,
   MAX_DT,
   MAX_SCORE,
+  MEDIAN_ROW,
   NODE_COLS,
   NODE_COUNT,
   NODE_POINTS,
+  NODE_ROW,
+  RIVER_ROWS,
+  ROAD_ROWS,
   ROW_POINTS,
   START_COL,
   START_LEVEL,
   START_ROW,
   TIME_BONUS_PER_S,
+  VEHICLE_INSET_Y,
   W,
   laneStartPhase,
   speedMult,
 } from "./constants";
-import { colOf, hitsVehicle, platformUnder, snapToCell } from "./entities";
+import { colOf, hitsVehicle, objectCount, objectX, platformUnder, snapToCell } from "./entities";
 import type { Chispa, DeathCause, Lane } from "./entities";
 import type { EngineCallbacks, EngineInstance } from "../types";
 
 export type ChispaPhase = "ready" | "playing" | "gameover";
 
 type JumpDir = "left" | "right" | "up" | "down";
+
+const FALLBACK_PIXEL_FONT = "monospace";
 
 const PAUSE_KEYS = new Set(["p", "escape"]);
 const JUMP_KEYS: Record<string, JumpDir> = {
@@ -74,6 +82,10 @@ export function createChispaGame(
 
   canvas.width = W;
   canvas.height = H;
+
+  // Fuente pixel del vault (Press Start 2P vía next/font).
+  const pixelFont =
+    getComputedStyle(canvas).getPropertyValue("--pixel").trim() || FALLBACK_PIXEL_FONT;
 
   // ── Estado de la instancia ────────────────────────────────────────────────
   let phase: ChispaPhase = "ready";
@@ -311,9 +323,285 @@ export function createChispaGame(
   };
 
   // ── Draw ──────────────────────────────────────────────────────────────────
+  const rowY = (row: number): number => row * CELL;
+
+  const drawBands = () => {
+    // Canal (filas 1–4) con líneas de ola.
+    ctx.fillStyle = COLORS.river;
+    ctx.fillRect(0, rowY(RIVER_ROWS[0]), W, RIVER_ROWS.length * CELL);
+    ctx.save();
+    ctx.globalAlpha = COLORS.waveAlpha;
+    ctx.strokeStyle = COLORS.wave;
+    ctx.lineWidth = 1.5;
+    for (const row of RIVER_ROWS) {
+      const y = rowY(row) + CELL / 2;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 10) {
+        const wy = y + Math.sin((x + row * 37) / 22) * 4;
+        if (x === 0) ctx.moveTo(x, wy);
+        else ctx.lineTo(x, wy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Carretera (filas 6–10) con líneas discontinuas entre carriles.
+    ctx.fillStyle = COLORS.road;
+    ctx.fillRect(0, rowY(ROAD_ROWS[0]), W, ROAD_ROWS.length * CELL);
+    ctx.save();
+    ctx.strokeStyle = COLORS.laneLine;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([18, 14]);
+    ctx.beginPath();
+    for (let i = 1; i < ROAD_ROWS.length; i++) {
+      const y = rowY(ROAD_ROWS[i]) + 0.5;
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Mediana y salida (zonas seguras).
+    for (const row of [MEDIAN_ROW, START_ROW]) {
+      const y = rowY(row);
+      ctx.fillStyle = COLORS.safe;
+      ctx.fillRect(0, y, W, CELL);
+      ctx.fillStyle = COLORS.safeBorder;
+      ctx.fillRect(0, y, W, 2);
+      ctx.fillRect(0, y + CELL - 2, W, 2);
+    }
+  };
+
+  const drawNodes = () => {
+    const cy = rowY(NODE_ROW) + CELL / 2;
+    ctx.save();
+    NODE_COLS.forEach((col, i) => {
+      const cx = col * CELL + CELL / 2;
+      const r = 16;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = Math.PI / 6 + (k * Math.PI) / 3;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      if (nodesLit[i]) {
+        ctx.fillStyle = COLORS.nodeOn;
+        ctx.shadowColor = COLORS.nodeOn;
+        ctx.shadowBlur = 16;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      } else {
+        ctx.strokeStyle = COLORS.nodeOff;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = COLORS.nodeOff;
+        ctx.fillRect(cx - 2, cy - 2, 4, 4);
+      }
+    });
+    ctx.restore();
+  };
+
+  /** Recorre los objetos visibles de un carril. */
+  const forEachVisible = (lane: Lane, fn: (x: number, w: number) => void) => {
+    const w = lane.size * CELL;
+    const n = objectCount(lane);
+    for (let i = 0; i < n; i++) {
+      const x = objectX(lane, i);
+      if (x + w > 0 && x < W) fn(x, w);
+    }
+  };
+
+  const drawPlatforms = () => {
+    ctx.save();
+    ctx.lineWidth = 2;
+    for (const lane of lanes) {
+      if (lane.kind !== "river") continue;
+      const y = rowY(lane.row) + 6;
+      const h = CELL - 12;
+      forEachVisible(lane, (x, w) => {
+        ctx.fillStyle = COLORS.platformFill;
+        ctx.fillRect(x + 2, y, w - 4, h);
+        ctx.strokeStyle = COLORS.platform;
+        ctx.strokeRect(x + 3, y + 1, w - 6, h - 2);
+        // Juntas entre módulos de la placa.
+        ctx.beginPath();
+        for (let k = 1; k < lane.size; k++) {
+          ctx.moveTo(x + k * CELL + 0.5, y + 6);
+          ctx.lineTo(x + k * CELL + 0.5, y + h - 6);
+        }
+        ctx.stroke();
+      });
+    }
+    ctx.restore();
+  };
+
+  const drawVehicles = () => {
+    ctx.save();
+    lanes
+      .filter((lane) => lane.kind === "road")
+      .forEach((lane, idx) => {
+        const color = idx % 2 === 0 ? COLORS.vehicleA : COLORS.vehicleB;
+        const y = rowY(lane.row) + VEHICLE_INSET_Y;
+        const h = CELL - VEHICLE_INSET_Y * 2;
+        forEachVisible(lane, (x, w) => {
+          const bx = x + 4;
+          const bw = w - 8;
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 8;
+          ctx.fillRect(bx, y, bw, h);
+          ctx.shadowBlur = 0;
+          // Cabina oscura y faros en el lado de avance.
+          ctx.fillStyle = COLORS.background;
+          const cabW = Math.min(14, bw / 3);
+          const cabX = lane.dir === 1 ? bx + bw - cabW - 6 : bx + 6;
+          ctx.fillRect(cabX, y + 6, cabW, h - 12);
+          ctx.fillStyle = COLORS.cta;
+          const fx = lane.dir === 1 ? bx + bw - 3 : bx;
+          ctx.fillRect(fx, y + 4, 3, 5);
+          ctx.fillRect(fx, y + h - 9, 3, 5);
+        });
+      });
+    ctx.restore();
+  };
+
+  const drawChispa = () => {
+    const cx = chispa.x;
+    const cy = rowY(chispa.row) + CELL / 2;
+    const dead = deathTimer > 0;
+    ctx.save();
+
+    if (dead && deathCause === "drown") {
+      // Onda que se expande en el canal.
+      const t = 1 - deathTimer / DEATH_PAUSE_S;
+      ctx.strokeStyle = COLORS.chispaDead;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 1 - t;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 6 + t * 20, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    const color = dead ? COLORS.chispaDead : COLORS.chispa;
+    const r = CHISPA_HITBOX / 2;
+    // Rombo de energía con halo.
+    ctx.shadowColor = dead ? COLORS.chispaDead : COLORS.chispaHalo;
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx + r * 0.7, cy);
+    ctx.lineTo(cx, cy + r);
+    ctx.lineTo(cx - r * 0.7, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    // Núcleo.
+    ctx.fillStyle = dead ? COLORS.background : COLORS.chispaHalo;
+    ctx.fillRect(cx - 3, cy - 3, 6, 6);
+
+    if (dead && deathCause === "crash") {
+      // Destello en aspa.
+      ctx.strokeStyle = COLORS.chispaDead;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let k = 0; k < 4; k++) {
+        const a = Math.PI / 4 + (k * Math.PI) / 2;
+        ctx.moveTo(cx + Math.cos(a) * (r + 2), cy + Math.sin(a) * (r + 2));
+        ctx.lineTo(cx + Math.cos(a) * (r + 10), cy + Math.sin(a) * (r + 10));
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  const keyWidth = (label: string): number => {
+    ctx.font = `10px ${pixelFont}`;
+    return Math.max(30, ctx.measureText(label).width + 18);
+  };
+
+  const drawKey = (label: string, x: number, y: number): number => {
+    const w = keyWidth(label);
+    ctx.strokeStyle = COLORS.controls;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y - 13, w, 26);
+    ctx.fillStyle = COLORS.controls;
+    ctx.textAlign = "center";
+    ctx.fillText(label, x + w / 2, y + 1);
+    return w;
+  };
+
+  const drawControl = (labels: string[], action: string, y: number) => {
+    // Teclas alineadas a la derecha del eje central, acción a la izquierda.
+    const gap = 8;
+    const total = labels.reduce((s, l) => s + keyWidth(l), 0) + (labels.length - 1) * gap;
+    let x = W / 2 - 16 - total;
+    for (const l of labels) x += drawKey(l, x, y) + gap;
+
+    ctx.fillStyle = COLORS.controls;
+    ctx.textAlign = "left";
+    ctx.font = `10px ${pixelFont}`;
+    ctx.fillText(action, W / 2 + 16, y + 1);
+  };
+
+  const drawStartScreen = () => {
+    ctx.fillStyle = COLORS.veil;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+
+    ctx.font = `48px ${pixelFont}`;
+    ctx.fillStyle = COLORS.title;
+    ctx.shadowColor = COLORS.title;
+    ctx.shadowBlur = 18;
+    ctx.fillText("CHISPA", W / 2, 160);
+    ctx.shadowBlur = 0;
+
+    ctx.font = `10px ${pixelFont}`;
+    ctx.fillStyle = COLORS.controls;
+    ctx.fillText("CRUZA LA AUTOPISTA Y EL CANAL", W / 2, 206);
+    ctx.fillText("Y ENCIENDE LOS 5 NODOS", W / 2, 226);
+
+    drawControl(["←", "↑", "→", "↓"], "SALTAR", 330);
+    drawControl(["W", "A", "S", "D"], "SALTAR", 370);
+    drawControl(["ESPACIO"], "APAGÓN", 410);
+    drawControl(["P", "ESC"], "PAUSA", 450);
+
+    // Llamada a la acción: único elemento con parpadeo.
+    if (Math.floor(performance.now() / 500) % 2 === 0) {
+      ctx.font = `14px ${pixelFont}`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = COLORS.cta;
+      ctx.shadowColor = COLORS.cta;
+      ctx.shadowBlur = 12;
+      ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 520);
+    }
+    ctx.restore();
+  };
+
   const draw = () => {
     ctx.fillStyle = COLORS.background;
     ctx.fillRect(0, 0, W, H);
+
+    drawBands();
+    drawNodes();
+    drawPlatforms();
+    drawVehicles();
+    if (freezeTimer > 0) {
+      // APAGÓN: velo cian sobre el mundo.
+      ctx.fillStyle = COLORS.blackoutVeil;
+      ctx.fillRect(0, 0, W, H);
+    }
+    drawChispa();
+
+    if (phase === "ready") drawStartScreen();
   };
 
   // ── Loop ──────────────────────────────────────────────────────────────────
