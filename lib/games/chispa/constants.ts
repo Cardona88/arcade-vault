@@ -110,5 +110,6 @@ export const COLORS = {
   cta: "#f5ff00",
   controls: "#8a8fb5",
   veil: "rgba(0, 0, 0, 0.6)",
+  panel: "rgba(0, 0, 0, 0.88)", // fondo de los controles en la pantalla de inicio
   blackoutVeil: "rgba(0, 245, 255, 0.08)",
 } as const;

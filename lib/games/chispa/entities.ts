@@ -13,7 +13,7 @@ export interface Lane {
   speed: number; // px/s en nivel 1
   size: number; // largo de cada objeto en celdas
   gap: number; // hueco entre objetos en celdas
-  phase: number; // desplazamiento acumulado en px (estado de la instancia)
+  phase: number; // distancia recorrida en px, sin signo: objectX aplica dir (estado de la instancia)
 }
 
 export interface Chispa {

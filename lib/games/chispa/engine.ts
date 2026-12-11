@@ -283,7 +283,8 @@ export function createChispaGame(
       return false;
     }
     const mult = speedMult(level);
-    for (const lane of lanes) lane.phase += lane.dir * lane.speed * mult * dt;
+    // phase acumula distancia sin signo: objectX ya aplica dir (si no, todo iría a la derecha).
+    for (const lane of lanes) lane.phase += lane.speed * mult * dt;
     return true;
   };
 
@@ -568,6 +569,13 @@ export function createChispaGame(
     ctx.fillStyle = COLORS.controls;
     ctx.fillText("CRUZA LA AUTOPISTA Y EL CANAL", W / 2, 206);
     ctx.fillText("Y ENCIENDE LOS 5 NODOS", W / 2, 226);
+
+    // Panel opaco tras los controles: el tráfico quieto no compite con las teclas.
+    ctx.fillStyle = COLORS.panel;
+    ctx.fillRect(170, 298, W - 340, 184);
+    ctx.strokeStyle = COLORS.laneLine;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(170.5, 298.5, W - 341, 183);
 
     drawControl(["←", "↑", "→", "↓"], "SALTAR", 330);
     drawControl(["W", "A", "S", "D"], "SALTAR", 370);
