@@ -75,23 +75,38 @@ a {
     radial-gradient(120% 80% at 50% 0%, rgba(255, 0, 110, 0.08), transparent 60%),
     radial-gradient(120% 80% at 50% 100%, rgba(0, 245, 255, 0.1), transparent 60%), var(--bg);
 }
-.av-bg::before {
-  /* perspective floor grid */
-  content: "";
+/* Suelo en perspectiva (SPEC 17): el contenedor queda quieto con su máscara y
+   solo se desplazan las líneas con transform, sin repintar en cada frame. */
+.av-bg-floor {
   position: absolute;
   left: -10%;
   right: -10%;
   bottom: -10%;
   height: 70%;
-  background:
-    linear-gradient(to right, rgba(0, 245, 255, 0.22) 1px, transparent 1px) 0 0 / 60px 60px,
-    linear-gradient(to bottom, rgba(0, 245, 255, 0.22) 1px, transparent 1px) 0 0 / 60px 60px;
+  overflow: hidden;
   transform: perspective(600px) rotateX(60deg);
   transform-origin: center bottom;
   mask-image: linear-gradient(to top, black 0%, transparent 90%);
-  animation: gridscroll 8s linear infinite;
   opacity: 0.55;
 }
+.av-bg-lines {
+  position: absolute;
+  top: -60px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background:
+    linear-gradient(to right, rgba(0, 245, 255, 0.22) 1px, transparent 1px) 0 0 / 60px 60px,
+    linear-gradient(to bottom, rgba(0, 245, 255, 0.22) 1px, transparent 1px) 0 0 / 60px 60px;
+  animation: av-floor-slide 8s linear infinite;
+  will-change: transform;
+}
+@keyframes av-floor-slide {
+  to {
+    transform: translateY(60px);
+  }
+}
+/* Se conserva para la rejilla de la arena simulada (.game-arena .grid-floor). */
 @keyframes gridscroll {
   to {
     background-position:
@@ -1112,7 +1127,6 @@ body {
   inset: 0;
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 4px);
   pointer-events: none;
-  mix-blend-mode: multiply;
 }
 .crt-screen::before {
   content: "";
