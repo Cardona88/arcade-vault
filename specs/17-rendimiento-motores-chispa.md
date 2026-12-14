@@ -234,18 +234,20 @@ Se rellena al implementar (paso 1 «antes», paso 8 «después»). FPS y p95 son
 
 **Lectura del «antes».** Todos los escenarios ya cumplen el objetivo (≥ 58 FPS, p95 ≤ 6 ms): con un Apple Silicon a 4x el trabajo de `update`+`draw` no pasa de 0,5 ms. Lo que sí confirma la traza es el repintado del CSS común: `.av-bg` y el documento se pintan **en cada frame** en los 8 escenarios (~1 200 _Paint_ en 20 s), y en ROCAS el HUD se repinta ~13 veces por segundo por el extra del triple disparo. El coste de `shadowBlur` y `ctx.filter` no aparece en el _scripting_: se paga al rasterizar en la GPU, dentro de _Paint_. La columna `>16,7` del overlay no sirve como indicador a 60 Hz: los intervalos rondan 16,67 ms y la mitad supera el umbral por décimas.
 
+**Nav (paso 3).** Con el canvas bajo la nav sticky (escenario «Nav», CHISPA B) la traza no registra ningún _Paint_ de `.av-nav` ni de sus hijos, y _Painting_ total es el mismo que en CHISPA B sin scroll (986 frente a 998 ms en 20 s); FPS 59,9. No llega a los 2 ms por frame ni baja de 58 FPS: la nav opaca **no se aplica**.
+
 **Coste del overlay** (CHISPA B, mismo escenario con y sin `?perf=1`): +45 ms de _scripting_ en 20 s (≈ 0,04 ms por frame). Tras la medición se cambió `toLocaleString` por un `Intl.NumberFormat` reutilizado, que era lo más caro del overlay.
 
-| Escenario                  | FPS antes | p95 antes (ms) | Paint antes (ms) | FPS después | p95 después (ms) | Paint después (ms) | Arreglo aplicado |
-| -------------------------- | --------- | -------------- | ---------------- | ----------- | ---------------- | ------------------ | ---------------- |
-| CHISPA A — inicio          | 59,9      | 0,46           | 1 251            |             |                  |                    |                  |
-| CHISPA B — tráfico         | 59,9      | 0,24           | 998              |             |                  |                    |                  |
-| CHISPA C — APAGÓN          | 59,9      | 0,25           | 1 057            |             |                  |                    |                  |
-| SERPENTINA — longitud ≥ 40 | 59,8      | 0,22           | 1 156            |             |                  |                    |                  |
-| BLOQUE BUSTER — nivel 1    | 59,8      | 0,41           | 1 333            |             |                  |                    |                  |
-| ROCAS — triple disparo     | 59,9      | 0,31           | 1 139            |             |                  |                    |                  |
-| CAÍDA — mitad de tablero   | 59,8      | 0,31           | 1 042            |             |                  |                    |                  |
-| Nav sobre el canvas        | 59,9      | 0,21           | 986              |             |                  |                    |                  |
+| Escenario                  | FPS antes | p95 antes (ms) | Paint antes (ms) | FPS después | p95 después (ms) | Paint después (ms) | Arreglo aplicado              |
+| -------------------------- | --------- | -------------- | ---------------- | ----------- | ---------------- | ------------------ | ----------------------------- |
+| CHISPA A — inicio          | 59,9      | 0,46           | 1 251            |             |                  |                    |                               |
+| CHISPA B — tráfico         | 59,9      | 0,24           | 998              |             |                  |                    |                               |
+| CHISPA C — APAGÓN          | 59,9      | 0,25           | 1 057            |             |                  |                    |                               |
+| SERPENTINA — longitud ≥ 40 | 59,8      | 0,22           | 1 156            |             |                  |                    |                               |
+| BLOQUE BUSTER — nivel 1    | 59,8      | 0,41           | 1 333            |             |                  |                    |                               |
+| ROCAS — triple disparo     | 59,9      | 0,31           | 1 139            |             |                  |                    |                               |
+| CAÍDA — mitad de tablero   | 59,8      | 0,31           | 1 042            |             |                  |                    |                               |
+| Nav sobre el canvas        | 59,9      | 0,21           | 986              |             |                  |                    | Medido, no aplicado (regla 5) |
 
 ---
 
