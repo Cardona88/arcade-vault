@@ -29,7 +29,7 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     height: 600,
     label: "Juego CAÍDA",
     hasLives: false,
-    supportsSkins: false,
+    supportsSkins: true,
     touchControls: TETRIS_TOUCH,
   },
   arkanoid: {
