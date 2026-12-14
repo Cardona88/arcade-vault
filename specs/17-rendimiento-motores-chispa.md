@@ -236,6 +236,12 @@ Se rellena al implementar (paso 1 «antes», paso 8 «después»). FPS y p95 son
 
 **Nav (paso 3).** Con el canvas bajo la nav sticky (escenario «Nav», CHISPA B) la traza no registra ningún _Paint_ de `.av-nav` ni de sus hijos, y _Painting_ total es el mismo que en CHISPA B sin scroll (986 frente a 998 ms en 20 s); FPS 59,9. No llega a los 2 ms por frame ni baja de 58 FPS: la nav opaca **no se aplica**.
 
+**Otros motores (paso 7, regla 6).** Los tres escenarios cumplen el objetivo, así que decide el peso de la función señalada en el _Bottom-Up_ (_Self time_ del perfil de 20 s con CPU 4x):
+
+- **SERPENTINA:** el bucle de segmentos de `drawSnake` suma el 11,1 % (y, aunque se le atribuyera todo el `fillRect` nativo, 22,8 %). Por debajo del 25 %: **no se aplica** el cuerpo en un solo path.
+- **BLOQUE BUSTER:** `drawSpriteScene` tiene un 6,8 % propio; el `drawImage` nativo pesa un 33,7 %, pero es el de todos los sprites, no el del filtro. Una prueba A/B en el mismo build, quitando solo `ctx.filter` de los bloques grises, no cambia nada medible (`drawImage` 35,6 % con filtro y 41,9 % sin él; _Painting_ 539 y 634 ms en 20 s: ruido). El coste de `ctx.filter` no llega al 25 %: **no se aplica**.
+- **ROCAS:** `emitStats` no aparece entre las 20 funciones con más _Self time_; el render de `GamePlayer` que provoca supone un 3,4 % y el repintado del HUD (~13 por segundo) 12,8 ms en 20 s. **No se aplica**: el HUD sigue mostrando `3x N.Ns`.
+
 **Coste del overlay** (CHISPA B, mismo escenario con y sin `?perf=1`): +45 ms de _scripting_ en 20 s (≈ 0,04 ms por frame). Tras la medición se cambió `toLocaleString` por un `Intl.NumberFormat` reutilizado, que era lo más caro del overlay.
 
 | Escenario                  | FPS antes | p95 antes (ms) | Paint antes (ms) | FPS después | p95 después (ms) | Paint después (ms) | Arreglo aplicado              |
@@ -243,9 +249,9 @@ Se rellena al implementar (paso 1 «antes», paso 8 «después»). FPS y p95 son
 | CHISPA A — inicio          | 59,9      | 0,46           | 1 251            |             |                  |                    |                               |
 | CHISPA B — tráfico         | 59,9      | 0,24           | 998              |             |                  |                    |                               |
 | CHISPA C — APAGÓN          | 59,9      | 0,25           | 1 057            |             |                  |                    |                               |
-| SERPENTINA — longitud ≥ 40 | 59,8      | 0,22           | 1 156            |             |                  |                    |                               |
-| BLOQUE BUSTER — nivel 1    | 59,8      | 0,41           | 1 333            |             |                  |                    |                               |
-| ROCAS — triple disparo     | 59,9      | 0,31           | 1 139            |             |                  |                    |                               |
+| SERPENTINA — longitud ≥ 40 | 59,8      | 0,22           | 1 156            |             |                  |                    | Medido, no aplicado (regla 6) |
+| BLOQUE BUSTER — nivel 1    | 59,8      | 0,41           | 1 333            |             |                  |                    | Medido, no aplicado (regla 6) |
+| ROCAS — triple disparo     | 59,9      | 0,31           | 1 139            |             |                  |                    | Medido, no aplicado (regla 6) |
 | CAÍDA — mitad de tablero   | 59,8      | 0,31           | 1 042            |             |                  |                    |                               |
 | Nav sobre el canvas        | 59,9      | 0,21           | 986              |             |                  |                    | Medido, no aplicado (regla 5) |
 
