@@ -1,6 +1,6 @@
 # SPEC 15 — Skins `clasico`, `neon` y `retro` para CHISPA y CAÍDA
 
-> **Estado:** Aprobado.
+> **Estado:** Implementado.
 > **Depende de:** SPEC 07, SPEC 10, SPEC 13, SPEC 14
 > **Fecha:** 2026-12-10
 > **Objetivo:** Dar a CHISPA y a CAÍDA las tres skins del contrato de la SPEC 10: `clasico` (por defecto, colores planos sin glow), `neon` (la paleta actual del vault con glow) y `retro` (fósforo verde con scanlines y viñeta, con las 8 piezas de CAÍDA distinguidas por tono y patrón). Con esta spec los 5 juegos con motor tienen skins y `supportsSkins` queda en `true` en todos.
