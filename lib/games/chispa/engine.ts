@@ -589,16 +589,22 @@ export function createChispaGame(
     ctx.restore();
   };
 
+  /** Medidas de las teclas dibujadas: en táctil, texto de 20 px y cajas de 44 px de alto. */
+  const keyMetrics = () =>
+    inputMode === "touch" ? { font: 20, height: 44, minW: 44 } : { font: 10, height: 26, minW: 30 };
+
   const keyWidth = (label: string): number => {
-    ctx.font = `10px ${pixelFont}`;
-    return Math.max(30, ctx.measureText(label).width + 18);
+    const m = keyMetrics();
+    ctx.font = `${m.font}px ${pixelFont}`;
+    return Math.max(m.minW, ctx.measureText(label).width + 18);
   };
 
   const drawKey = (label: string, x: number, y: number): number => {
+    const m = keyMetrics();
     const w = keyWidth(label);
     ctx.strokeStyle = palette.controls;
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(x, y - 13, w, 26);
+    ctx.strokeRect(x, y - m.height / 2, w, m.height);
     ctx.fillStyle = palette.controls;
     ctx.textAlign = "center";
     ctx.fillText(label, x + w / 2, y + 1);
@@ -614,11 +620,21 @@ export function createChispaGame(
 
     ctx.fillStyle = palette.controls;
     ctx.textAlign = "left";
-    ctx.font = `10px ${pixelFont}`;
+    ctx.font = `${keyMetrics().font}px ${pixelFont}`;
     ctx.fillText(action, W / 2 + 16, y + 1);
   };
 
+  /** Panel opaco tras los controles: el tráfico quieto no compite con las teclas. */
+  const drawPanel = (y: number, h: number) => {
+    ctx.fillStyle = palette.panel;
+    ctx.fillRect(170, y, W - 340, h);
+    ctx.strokeStyle = palette.laneLine;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(170.5, y + 0.5, W - 341, h - 1);
+  };
+
   const drawStartScreen = () => {
+    const touch = inputMode === "touch";
     ctx.fillStyle = palette.veil;
     ctx.fillRect(0, 0, W, H);
 
@@ -632,36 +648,47 @@ export function createChispaGame(
       ctx.shadowColor = palette.title;
       ctx.shadowBlur = palette.titleGlow;
     }
-    ctx.fillText("CHISPA", W / 2, 160);
+    ctx.fillText("CHISPA", W / 2, touch ? 120 : 160);
     ctx.shadowBlur = 0;
 
-    ctx.font = `10px ${pixelFont}`;
     ctx.fillStyle = palette.controls;
-    ctx.fillText("CRUZA LA AUTOPISTA Y EL CANAL", W / 2, 206);
-    ctx.fillText("Y ENCIENDE LOS 5 NODOS", W / 2, 226);
+    if (touch) {
+      // Textos de ≥ 24 px internos: legibles a 360 px de ancho CSS (SPEC 13).
+      ctx.font = `24px ${pixelFont}`;
+      ctx.fillText("CRUZA LA AUTOPISTA", W / 2, 180);
+      ctx.fillText("Y EL CANAL Y ENCIENDE", W / 2, 216);
+      ctx.fillText("LOS 5 NODOS", W / 2, 252);
 
-    // Panel opaco tras los controles: el tráfico quieto no compite con las teclas.
-    ctx.fillStyle = palette.panel;
-    ctx.fillRect(170, 298, W - 340, 184);
-    ctx.strokeStyle = palette.laneLine;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(170.5, 298.5, W - 341, 183);
+      drawPanel(300, 170);
+      drawControl(["◄", "▲", "►", "▼"], "SALTAR", 337);
+      drawControl(["DESLIZA"], "SALTAR", 385);
+      drawControl(["APAGÓN"], "APAGÓN", 433);
+    } else {
+      ctx.font = `10px ${pixelFont}`;
+      ctx.fillText("CRUZA LA AUTOPISTA Y EL CANAL", W / 2, 206);
+      ctx.fillText("Y ENCIENDE LOS 5 NODOS", W / 2, 226);
 
-    drawControl(["←", "↑", "→", "↓"], "SALTAR", 330);
-    drawControl(["W", "A", "S", "D"], "SALTAR", 370);
-    drawControl(["ESPACIO"], "APAGÓN", 410);
-    drawControl(["P", "ESC"], "PAUSA", 450);
+      drawPanel(298, 184);
+      drawControl(["←", "↑", "→", "↓"], "SALTAR", 330);
+      drawControl(["W", "A", "S", "D"], "SALTAR", 370);
+      drawControl(["ESPACIO"], "APAGÓN", 410);
+      drawControl(["P", "ESC"], "PAUSA", 450);
+    }
 
     // Llamada a la acción: único elemento con parpadeo.
     if (Math.floor(performance.now() / 500) % 2 === 0) {
-      ctx.font = `14px ${pixelFont}`;
+      ctx.font = `${touch ? 24 : 14}px ${pixelFont}`;
       ctx.textAlign = "center";
       ctx.fillStyle = palette.cta;
       if (palette.ctaGlow > 0) {
         ctx.shadowColor = palette.cta;
         ctx.shadowBlur = palette.ctaGlow;
       }
-      ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 520);
+      ctx.fillText(
+        touch ? "TOCA LA PANTALLA PARA EMPEZAR" : "PULSA ESPACIO PARA EMPEZAR",
+        W / 2,
+        520,
+      );
     }
     ctx.restore();
   };
