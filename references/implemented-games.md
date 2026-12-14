@@ -10,7 +10,7 @@ _Actualizado: 11/12/2026._
 - **Implementados con motor real:** 5 (ROCAS, CAÍDA, BLOQUE BUSTER, SERPENTINA y CHISPA).
 - **Con arena simulada (sin motor):** 4 (GLOTÓN, INVASORES, RANARIA y DUELO PIXEL).
 - **Con skins (`clasico`, `neon`, `retro`):** 5 (todos los juegos con motor: ROCAS, CAÍDA, BLOQUE BUSTER, SERPENTINA y CHISPA).
-- **Con controles táctiles (SPEC 13):** ROCAS, CAÍDA, BLOQUE BUSTER y SERPENTINA. CHISPA aún no tiene mando. La arena simulada no tiene mando.
+- **Con controles táctiles (SPEC 13):** 5 (ROCAS, CAÍDA, BLOQUE BUSTER, SERPENTINA y CHISPA, esta desde la SPEC 16). La arena simulada no tiene mando.
 
 ## Juegos implementados (motor real en canvas)
 
@@ -62,10 +62,11 @@ _Actualizado: 11/12/2026._
 - **Código:** `lib/games/chispa/` (`constants.ts`, `entities.ts`, `engine.ts`). Gráficos vectoriales, sin assets.
 - **Extras del HUD:** `Tiempo`, `Nodos` y `Apagón`.
 - **Skins:** `clasico` (por defecto: canal azul, carretera gris, placas marrones, vehículos rojo y azul claro, chispa amarilla plana, sin glow), `neon` (la paleta original con glow; el nodo por encender sube a `#8a8fb5` para llegar a 3:1) y `retro` (fósforo verde: los vehículos comparten tinta media y la chispa, las placas y los nodos encendidos usan el tono brillante; scanlines y viñeta). Guardado en `localStorage` (`av_skin_chispa`). Spec: `specs/15-skins-chispa-caida.md`.
-- **Pendiente:** controles táctiles. El juego se diseñó en game-jam en 3 specs: núcleo (SPEC 14, implementada), contenido y pulido (en `specs/game-jam/chispa/`).
+- **Táctil:** cruceta de 4 direcciones (un salto de una celda por pulsación, sin autorrepetición) y botón APAGÓN (`primary`: empieza la partida en el inicio, sin lanzar el congelado, y en partida lanza el APAGÓN si la energía está al 100 %). Deslizar sobre el canvas ≥ 24 px (`SWIPE_MIN_PX`) salta una celda en el eje dominante (en empate, el vertical) en cuanto se cruza el umbral; un gesto hace como mucho un salto (hay que levantar el dedo para otro). Tocar el canvas (≤ 10 px, `TAP_MAX_PX`) empieza; en partida no hace nada. Solo dedo y lápiz, nunca ratón; un único puntero activo, descartado al pausar, en `reset()` y en `destroy()`. En modo `"touch"` el inicio muestra descripción y «TOCA LA PANTALLA PARA EMPEZAR» a 24 px y 3 filas de controles a 20 px (`◄ ▲ ► ▼`, `DESLIZA`, `APAGÓN`), sin teclas ni fila de pausa. Spec: `specs/16-movil-chispa-controles-tactiles.md`.
+- **Pendiente:** el juego se diseñó en game-jam en 3 specs: núcleo (SPEC 14, implementada), contenido y pulido (en `specs/game-jam/chispa/`).
 - **Referencia original:** ninguna (game-jam con el tema Frogger).
 
-Todos los motores usan resolución interna 800×600 y se registran en `ENGINES` (`lib/games/registry.ts`). Los cinco tienen `supportsSkins: true` (CAÍDA y CHISPA desde la SPEC 15). Los cuatro primeros declaran `touchControls` (mando virtual, SPEC 13), exportado como `TOUCH_CONTROLS` desde su `constants.ts`.
+Todos los motores usan resolución interna 800×600 y se registran en `ENGINES` (`lib/games/registry.ts`). Los cinco tienen `supportsSkins: true` (CAÍDA y CHISPA desde la SPEC 15). Los cinco declaran `touchControls` (mando virtual, SPEC 13; CHISPA desde la SPEC 16), exportado como `TOUCH_CONTROLS` desde su `constants.ts`.
 
 ## Juegos pendientes (arena simulada)
 
