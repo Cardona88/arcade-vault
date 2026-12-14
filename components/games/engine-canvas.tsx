@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef } from "react";
+import type { FrameSample } from "@/lib/games/frame-meter";
 import type { SkinId } from "@/lib/games/skins";
 import type {
   EngineCallbacks,
@@ -15,6 +16,8 @@ export interface EngineCanvasHandle {
   end: () => void;
   reset: () => void;
   input: (action: InputAction, pressed: boolean) => void;
+  /** Resumen del medidor de frames; null sin `?perf=1` o sin motor montado. */
+  getPerf: () => FrameSample | null;
 }
 
 export function EngineCanvas({
@@ -56,6 +59,8 @@ export function EngineCanvas({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    // `?perf=1` solo se lee en cliente, sin useSearchParams (evita otro <Suspense>).
+    const perf = new URLSearchParams(window.location.search).get("perf") === "1";
     const game = engine.create(
       canvas,
       {
@@ -63,7 +68,7 @@ export function EngineCanvas({
         onGameOver: (n) => callbacksRef.current.onGameOver(n),
         onPauseRequest: () => callbacksRef.current.onPauseRequest(),
       },
-      { skin: skinRef.current, inputMode: inputModeRef.current },
+      { skin: skinRef.current, inputMode: inputModeRef.current, perf },
     );
     game.setPaused(pausedRef.current);
     gameRef.current = game;
@@ -91,6 +96,7 @@ export function EngineCanvas({
       end: () => gameRef.current?.end(),
       reset: () => gameRef.current?.reset(),
       input: (action, pressed) => gameRef.current?.input?.(action, pressed),
+      getPerf: () => gameRef.current?.getPerf?.() ?? null,
     }),
     [],
   );

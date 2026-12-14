@@ -4,6 +4,7 @@
 // La pausa la controla React. El motor no dibuja HUD, overlay de pausa ni
 // GAME OVER: el reproductor se encarga de esos avisos.
 
+import { createFrameMeter } from "../frame-meter";
 import {
   BLACKOUT_S,
   CELL,
@@ -104,6 +105,8 @@ export function createChispaGame(
   let crtLayer = createCrtLayer(W, H, palette);
   // Modo de entrada: solo cambia los textos de la pantalla de inicio.
   let inputMode: InputMode = options.inputMode;
+  // Medidor de frames (SPEC 17): solo existe con `?perf=1`.
+  const meter = options.perf ? createFrameMeter() : null;
 
   // ── Estado de la instancia ────────────────────────────────────────────────
   let phase: ChispaPhase = "ready";
@@ -720,14 +723,17 @@ export function createChispaGame(
   // ── Loop ──────────────────────────────────────────────────────────────────
   const loop = (ts: number) => {
     if (destroyed) return;
+    meter?.frame(ts);
     if (paused) {
       // Al reanudar, el primer frame usa dt = 0.
       lastTime = null;
     } else {
       const dt = lastTime === null ? 0 : Math.min((ts - lastTime) / 1000, MAX_DT);
       lastTime = ts;
+      meter?.begin();
       update(dt);
       draw();
+      meter?.end();
       emitStats();
     }
     rafId = requestAnimationFrame(loop);
@@ -743,6 +749,7 @@ export function createChispaGame(
     setPaused(next: boolean) {
       if (paused === next) return;
       paused = next;
+      meter?.reset();
       if (next) gesture = null; // al pausar se descarta el gesto en curso
       lastTime = null;
     },
@@ -777,7 +784,12 @@ export function createChispaGame(
       draw(); // repinta los textos aunque el motor esté en pausa
     },
 
+    getPerf() {
+      return meter ? meter.snapshot() : null;
+    },
+
     reset() {
+      meter?.reset();
       gesture = null;
       initGame();
       lastTime = null;

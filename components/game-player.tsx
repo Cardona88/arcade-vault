@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Game } from "@/lib/data";
 import { useSession } from "@/components/session-provider";
 import { EngineCanvas, type EngineCanvasHandle } from "@/components/games/engine-canvas";
+import { PerfOverlay } from "@/components/games/perf-overlay";
 import { TouchPad } from "@/components/games/touch-pad";
 import { ENGINES } from "@/lib/games/registry";
 import { DEFAULT_SKIN, SKINS, isSkinId, skinStorageKey, type SkinId } from "@/lib/games/skins";
@@ -38,6 +39,8 @@ export function GamePlayer({ game }: { game: Game }) {
   // Skin del motor. Empieza en DEFAULT_SKIN (igual en SSR e hidratación) y
   // tras montar se recupera la guardada para este juego.
   const [skin, setSkin] = useState<SkinId>(DEFAULT_SKIN);
+  // Overlay de rendimiento (SPEC 17): solo con `?perf=1` y motor real. `false` en servidor.
+  const [perfEnabled, setPerfEnabled] = useState(false);
 
   const engine = game.engine ? ENGINES[game.engine] : null;
   const hasEngine = engine !== null;
@@ -91,6 +94,13 @@ export function GamePlayer({ game }: { game: Game }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lectura única de localStorage tras montar, para no romper la hidratación
     if (isSkinId(saved)) setSkin(saved);
   }, [showSkins, game.id]);
+
+  useEffect(() => {
+    if (!hasEngine) return;
+    const perf = new URLSearchParams(window.location.search).get("perf") === "1";
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lectura única de la URL tras montar, para no romper la hidratación
+    setPerfEnabled(perf);
+  }, [hasEngine]);
 
   const chooseSkin = (next: SkinId) => {
     setSkin(next);
@@ -226,6 +236,9 @@ export function GamePlayer({ game }: { game: Game }) {
                 <div className="enemy e3"></div>
                 <div className="player-ship"></div>
               </div>
+            )}
+            {engine && perfEnabled && (
+              <PerfOverlay read={() => engineRef.current?.getPerf() ?? null} />
             )}
             {paused && (
               <div className="crt-content" style={{ background: "rgba(0,0,0,0.6)", zIndex: 5 }}>

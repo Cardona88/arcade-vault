@@ -5,6 +5,7 @@
 // El motor dibuja su propio HUD en el canvas y además comunica su estado al
 // reproductor React mediante callbacks. No dibuja overlay de GAME OVER.
 
+import { createFrameMeter } from "../frame-meter";
 import {
   ASTEROID_PARTICLES_PER_SIZE,
   FIRST_LEVEL_ASTEROIDS,
@@ -69,6 +70,8 @@ export function createAsteroidsGame(
   let crtLayer = createCrtLayer(W, H, palette);
   // Modo de entrada: solo cambia los textos de la pantalla de inicio.
   let inputMode: InputMode = options.inputMode;
+  // Medidor de frames (SPEC 17): solo existe con `?perf=1`.
+  const meter = options.perf ? createFrameMeter() : null;
   let phase: AsteroidsPhase = "ready";
   let ship = new Ship();
   let bullets: Bullet[] = [];
@@ -496,14 +499,17 @@ export function createAsteroidsGame(
   // ── Loop ──────────────────────────────────────────────────────────────────
   const loop = (ts: number) => {
     if (destroyed) return;
+    meter?.frame(ts);
     if (paused) {
       // Al reanudar el primer frame usa dt = 0.
       lastTime = null;
     } else {
       const dt = lastTime === null ? 0 : Math.min((ts - lastTime) / 1000, MAX_DT);
       lastTime = ts;
+      meter?.begin();
       update(dt);
       draw();
+      meter?.end();
       emitStats();
     }
     rafId = requestAnimationFrame(loop);
@@ -519,6 +525,7 @@ export function createAsteroidsGame(
     setPaused(next: boolean) {
       if (paused === next) return;
       paused = next;
+      meter?.reset();
       lastTime = null;
       clearInput();
     },
@@ -554,7 +561,12 @@ export function createAsteroidsGame(
       draw(); // repinta los textos aunque el motor esté en pausa
     },
 
+    getPerf() {
+      return meter ? meter.snapshot() : null;
+    },
+
     reset() {
+      meter?.reset();
       tap = null;
       initGame("ready");
       lastTime = null;
