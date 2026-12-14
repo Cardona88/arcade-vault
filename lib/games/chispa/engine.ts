@@ -20,14 +20,11 @@ import {
   LIVES_START,
   MAX_DT,
   MAX_SCORE,
-  MEDIAN_ROW,
   NODE_COLS,
   NODE_COUNT,
   NODE_POINTS,
   NODE_ROW,
   PALETTES,
-  RIVER_ROWS,
-  ROAD_ROWS,
   ROW_POINTS,
   START_COL,
   START_LEVEL,
@@ -42,6 +39,7 @@ import {
 } from "./constants";
 import { colOf, hitsVehicle, objectCount, objectX, platformUnder, snapToCell } from "./entities";
 import type { Chispa, DeathCause, Lane } from "./entities";
+import { createChispaSprites } from "./sprites";
 import { createCrtLayer } from "../crt-layer";
 import { DEFAULT_SKIN, isSkinId, type SkinId } from "../skins";
 import type {
@@ -105,6 +103,8 @@ export function createChispaGame(
   let crtLayer = createCrtLayer(W, H, palette);
   // Modo de entrada: solo cambia los textos de la pantalla de inicio.
   let inputMode: InputMode = options.inputMode;
+  // Cachés prerrenderizadas de la paleta y el modo activos (SPEC 17).
+  let sprites = createChispaSprites(palette, pixelFont, inputMode);
   // Medidor de frames (SPEC 17): solo existe con `?perf=1`.
   const meter = options.perf ? createFrameMeter() : null;
 
@@ -391,53 +391,6 @@ export function createChispaGame(
   // ── Draw ──────────────────────────────────────────────────────────────────
   const rowY = (row: number): number => row * CELL;
 
-  const drawBands = () => {
-    // Canal (filas 1–4) con líneas de ola.
-    ctx.fillStyle = palette.river;
-    ctx.fillRect(0, rowY(RIVER_ROWS[0]), W, RIVER_ROWS.length * CELL);
-    ctx.save();
-    ctx.globalAlpha = palette.waveAlpha;
-    ctx.strokeStyle = palette.wave;
-    ctx.lineWidth = 1.5;
-    for (const row of RIVER_ROWS) {
-      const y = rowY(row) + CELL / 2;
-      ctx.beginPath();
-      for (let x = 0; x <= W; x += 10) {
-        const wy = y + Math.sin((x + row * 37) / 22) * 4;
-        if (x === 0) ctx.moveTo(x, wy);
-        else ctx.lineTo(x, wy);
-      }
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // Carretera (filas 6–10) con líneas discontinuas entre carriles.
-    ctx.fillStyle = palette.road;
-    ctx.fillRect(0, rowY(ROAD_ROWS[0]), W, ROAD_ROWS.length * CELL);
-    ctx.save();
-    ctx.strokeStyle = palette.laneLine;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([18, 14]);
-    ctx.beginPath();
-    for (let i = 1; i < ROAD_ROWS.length; i++) {
-      const y = rowY(ROAD_ROWS[i]) + 0.5;
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-    }
-    ctx.stroke();
-    ctx.restore();
-
-    // Mediana y salida (zonas seguras).
-    for (const row of [MEDIAN_ROW, START_ROW]) {
-      const y = rowY(row);
-      ctx.fillStyle = palette.safe;
-      ctx.fillRect(0, y, W, CELL);
-      ctx.fillStyle = palette.safeBorder;
-      ctx.fillRect(0, y, W, 2);
-      ctx.fillRect(0, y + CELL - 2, W, 2);
-    }
-  };
-
   const drawNodes = () => {
     const cy = rowY(NODE_ROW) + CELL / 2;
     ctx.save();
@@ -700,10 +653,8 @@ export function createChispaGame(
   };
 
   const draw = () => {
-    ctx.fillStyle = palette.background;
-    ctx.fillRect(0, 0, W, H);
-
-    drawBands();
+    // Fondo y bandas fijas prerrenderizados: una sola copia por frame.
+    ctx.drawImage(sprites.background, 0, 0);
     drawNodes();
     drawPlatforms();
     drawVehicles();
@@ -763,6 +714,7 @@ export function createChispaGame(
       // Solo cambia la paleta: no toca fase, carriles, chispa, temporizadores ni el loop.
       palette = PALETTES[isSkinId(skin) ? skin : DEFAULT_SKIN];
       crtLayer = createCrtLayer(W, H, palette);
+      sprites = createChispaSprites(palette, pixelFont, inputMode);
       draw(); // repinta aunque el motor esté en pausa
     },
 
