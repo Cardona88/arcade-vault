@@ -67,6 +67,15 @@ function createLayer(
   return { canvas, ctx };
 }
 
+/**
+ * Chrome aplica al texto del canvas visible el letter-spacing heredado del CSS,
+ * pero no al de un canvas fuera del DOM. Las capas con texto reciben ese mismo
+ * espaciado (medido por el motor) para que se vean igual que el dibujo directo.
+ */
+function applyTextSpacing(ctx: CanvasRenderingContext2D, spacing: number) {
+  if (Math.abs(spacing) > 0.001 && "letterSpacing" in ctx) ctx.letterSpacing = `${spacing}px`;
+}
+
 /** Fondo del canvas y bandas fijas: canal con olas, carretera con discontinuas y zonas seguras. */
 function drawBackground(ctx: CanvasRenderingContext2D, palette: ChispaPalette) {
   ctx.fillStyle = palette.background;
@@ -330,6 +339,7 @@ export function createChispaSprites(
   palette: ChispaPalette,
   pixelFont: string,
   inputMode: InputMode,
+  textSpacing = 0,
 ): ChispaSprites {
   const background = createLayer(W, H);
   drawBackground(background.ctx, palette);
@@ -343,12 +353,14 @@ export function createChispaSprites(
   });
 
   const startScreen = createLayer(W, H);
+  applyTextSpacing(startScreen.ctx, textSpacing);
   drawStartStatic(startScreen.ctx, palette, pixelFont, inputMode);
 
   // Alto par: la capa se coloca centrada en CTA_Y en una posición entera.
   const ctaFont = ctaFontSize(inputMode);
   const ctaHalf = Math.ceil(ctaFont / 2) + glowPad(palette.ctaGlow, 4);
   const cta = createLayer(W, ctaHalf * 2);
+  applyTextSpacing(cta.ctx, textSpacing);
   drawCta(cta.ctx, palette, pixelFont, inputMode, ctaHalf);
 
   return {

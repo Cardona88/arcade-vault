@@ -122,7 +122,20 @@ export function createChispaGame(
   // Modo de entrada: solo cambia los textos de la pantalla de inicio.
   let inputMode: InputMode = options.inputMode;
   // Cachés prerrenderizadas de la paleta y el modo activos (SPEC 17).
-  let sprites = createChispaSprites(palette, pixelFont, inputMode);
+  /** Espaciado por carácter que el navegador añade al texto de este canvas (ver sprites.ts). */
+  const inheritedTextSpacing = (): number => {
+    const probe = document.createElement("canvas").getContext("2d");
+    if (!probe) return 0;
+    const font = `10px ${pixelFont}`;
+    const sample = "MMMMMMMMMM";
+    ctx.save();
+    ctx.font = font;
+    const onScreen = ctx.measureText(sample).width;
+    ctx.restore();
+    probe.font = font;
+    return (onScreen - probe.measureText(sample).width) / sample.length;
+  };
+  let sprites = createChispaSprites(palette, pixelFont, inputMode, inheritedTextSpacing());
   // Las capas con texto solo se usan con la fuente pixel cargada; antes, vectorial.
   let textLayersReady = isFontReady(pixelFont);
   // Medidor de frames (SPEC 17): solo existe con `?perf=1`.
@@ -162,7 +175,7 @@ export function createChispaGame(
 
   /** Regenera todas las cachés con la paleta, la fuente y el modo actuales. */
   const rebuildSprites = () => {
-    sprites = createChispaSprites(palette, pixelFont, inputMode);
+    sprites = createChispaSprites(palette, pixelFont, inputMode, inheritedTextSpacing());
     syncRoadSprites();
   };
 
