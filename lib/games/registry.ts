@@ -29,7 +29,7 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     height: 600,
     label: "Juego CAÍDA",
     hasLives: false,
-    supportsSkins: false,
+    supportsSkins: true,
     touchControls: TETRIS_TOUCH,
   },
   arkanoid: {
@@ -56,7 +56,7 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     height: 600,
     label: "Juego CHISPA",
     hasLives: true,
-    supportsSkins: false,
+    supportsSkins: true,
     // Sin touchControls: el móvil jugable queda fuera de la SPEC 14.
   },
 };

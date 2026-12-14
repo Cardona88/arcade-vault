@@ -130,7 +130,7 @@ Todo juego nuevo con motor sale con las tres skins de `lib/games/skins.ts`: `cla
 - La paleta activa es una variable de la instancia: `let palette = PALETTES[options.skin]`. Las entidades no la guardan; la reciben en `draw(ctx, palette)`.
 - `setSkin(skin)` valida con `isSkinId` (desconocido = `DEFAULT_SKIN`), cambia `palette`, reconstruye recursos visuales si hace falta (p. ej. una capa CRT prerrenderizada) y llama a `draw()` para repintar aunque esté en pausa. No toca fase, puntuación, entidades ni el loop.
 - Glow: `shadowBlur` solo si `palette.glow > 0`. Hitboxes, velocidades y puntos nunca dependen de la skin.
-- `registry.ts`: `supportsSkins: true`. `destroy()` libera los recursos de la skin.
+- `registry.ts`: `supportsSkins: true`. `destroy()` libera los recursos de la skin. Desde la SPEC 15 los cinco motores (ROCAS, CAÍDA, BLOQUE BUSTER, SERPENTINA y CHISPA) tienen skins: ninguno queda con paleta fija.
 - Scanlines y viñeta: usa la capa compartida `createCrtLayer(W, H, palette)` de `lib/games/crt-layer.ts` (prerrenderizada; un `drawImage` al final de `draw()`). No la copies en el motor.
 - Convención de colores:
   - `clasico`: tinta clara sobre negro, sin glow, como el género original. Un único acento si el juego lo necesita.
@@ -142,6 +142,7 @@ Todo juego nuevo con motor sale con las tres skins de `lib/games/skins.ts`: `cla
   - [ ] Elementos de juego ≥ 3:1.
   - [ ] Elementos distintos que solo se diferencian por color ≥ 1.3:1 entre sí (si no, que difieran en forma).
   - [ ] Sin rellenos grandes con luminancia > 0.7.
+- Juegos vectoriales con muchos tipos que solo se distinguen por color (piezas, bloques): en `retro`, donde el matiz desaparece, usa **patrón por tipo** además del tono. Referencia, CAÍDA (SPEC 15): la paleta lleva `pieces` y `patterns` (`"solid" | "stripes" | "dots" | "outline"`) por índice de pieza (4 patrones × 2 tonos = 8 tipos). Los tiles de cada tipo se prerrenderizan una vez por skin en canvas fuera de pantalla y cada bloque se pinta con un `drawImage` (la pieza fantasma, el mismo tile con `globalAlpha`); se reconstruyen en `setSkin` y se descartan en `destroy()`. Las skins sin patrones siguen con `fillRect`.
 - Juegos con sprites PNG: hace falta una estrategia por skin. Decídela en la spec. Ejemplo de referencia, BLOQUE BUSTER (SPEC 11):
   - La paleta tiene `render: "sprites" | "vector"`. `neon` conserva el spritesheet; `clasico` y `retro` dibujan con `fillRect` desde un `render.ts` de funciones puras (`drawVectorBlock`, `drawVectorBall`…). Las tres paletas tienen las mismas claves (las que no se leen llevan valores de relleno), sin `Partial` ni uniones.
   - Glow solo en los elementos móviles (paleta y pelota): `shadowBlur` en decenas de sprites por frame es caro.

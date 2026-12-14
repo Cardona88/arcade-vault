@@ -9,7 +9,7 @@ _Actualizado: 11/12/2026._
 - **Juegos en la base de datos:** 9 (tabla `games`).
 - **Implementados con motor real:** 5 (ROCAS, CAÍDA, BLOQUE BUSTER, SERPENTINA y CHISPA).
 - **Con arena simulada (sin motor):** 4 (GLOTÓN, INVASORES, RANARIA y DUELO PIXEL).
-- **Con skins (`clasico`, `neon`, `retro`):** 3 (ROCAS, BLOQUE BUSTER y SERPENTINA). CAÍDA y CHISPA aún no tienen.
+- **Con skins (`clasico`, `neon`, `retro`):** 5 (todos los juegos con motor: ROCAS, CAÍDA, BLOQUE BUSTER, SERPENTINA y CHISPA).
 - **Con controles táctiles (SPEC 13):** ROCAS, CAÍDA, BLOQUE BUSTER y SERPENTINA. CHISPA aún no tiene mando. La arena simulada no tiene mando.
 
 ## Juegos implementados (motor real en canvas)
@@ -17,10 +17,10 @@ _Actualizado: 11/12/2026._
 | Juego         | id (slug)       | Motor (`GameEngine`) | Categoría | Vidas | Skins                       | Spec                                     | Partidas en BD | Mejor marca en BD |
 | ------------- | --------------- | -------------------- | --------- | ----- | --------------------------- | ---------------------------------------- | -------------- | ----------------- |
 | ROCAS         | `rocas`         | `asteroids`          | SHOOTER   | Sí    | clasico, neon, retro (SPEC 10) | `specs/05-juego-asteroides-rocas.md`     | 3              | 24 680            |
-| CAÍDA         | `caida`         | `tetris`             | PUZZLE    | No    | —                           | `specs/07-juego-tetris-caida.md`         | 2              | 1 164             |
+| CAÍDA         | `caida`         | `tetris`             | PUZZLE    | No    | clasico, neon, retro (SPEC 15) | `specs/07-juego-tetris-caida.md`         | 2              | 1 164             |
 | BLOQUE BUSTER | `bloque-buster` | `arkanoid`           | ARCADE    | Sí    | clasico, neon, retro (SPEC 11) | `specs/08-juego-arkanoid-bloque-buster.md` | 2            | 2 080             |
 | SERPENTINA    | `serpentina`    | `snake`              | ARCADE    | No    | clasico, neon, retro (SPEC 12) | `specs/09-juego-snake-serpentina.md`     | 2              | 420               |
-| CHISPA        | `chispa`        | `chispa`             | ARCADE    | Sí    | —                           | `specs/14-juego-chispa-nucleo.md`        | 1              | 10                |
+| CHISPA        | `chispa`        | `chispa`             | ARCADE    | Sí    | clasico, neon, retro (SPEC 15) | `specs/14-juego-chispa-nucleo.md`        | 1              | 10                |
 
 ### ROCAS (asteroids)
 
@@ -34,6 +34,7 @@ _Actualizado: 11/12/2026._
 
 - **Descripción:** encaja piezas geométricas y limpia líneas; la velocidad sube cada 10 líneas.
 - **Código:** `lib/games/tetris/` (`constants.ts`, `entities.ts`, `engine.ts`).
+- **Skins:** `clasico` (por defecto: 7 colores planos y saturados más gris para la tuerca, sin franja de brillo ni glow, rejilla casi invisible y borde del pozo marcado), `neon` (la paleta original con la franja de brillo y glow en título y CTA) y `retro` (fósforo verde en dos tonos; las 8 piezas se distinguen por tono + patrón: sólido, rayas, puntos o contorno, con 8 tiles de 30×30 prerrenderizados por skin; scanlines y viñeta). Claves `pieces`, `patterns`, `grid` y `border` en la paleta. Guardado en `localStorage` (`av_skin_caida`). Spec: `specs/15-skins-chispa-caida.md`.
 - **Táctil:** cruceta `◄ ► ▼` con autorrepetición del mando (170 ms y luego cada 50 ms), ROTAR (también empieza) y SOLTAR. Tocar el canvas empieza. El panel lateral muestra los botones del mando en táctil.
 - **Referencia original:** `references/started-games/03-tetris`.
 
@@ -60,10 +61,11 @@ _Actualizado: 11/12/2026._
 - **Descripción:** una chispa de energía cruza una autopista (filas 6–10) y un canal de plasma (filas 1–4) saltando por una cuadrícula de 16×12 hasta encender 5 nodos. 3 vidas, 30 s por cruce y APAGÓN (`Espacio` con la barra llena congela tráfico y placas 2,5 s). Cada ciclo de 5 nodos sube la velocidad.
 - **Código:** `lib/games/chispa/` (`constants.ts`, `entities.ts`, `engine.ts`). Gráficos vectoriales, sin assets.
 - **Extras del HUD:** `Tiempo`, `Nodos` y `Apagón`.
-- **Pendiente:** skins y controles táctiles. El juego se diseñó en game-jam en 3 specs: núcleo (SPEC 14, implementada), contenido y pulido (en `specs/game-jam/chispa/`).
+- **Skins:** `clasico` (por defecto: canal azul, carretera gris, placas marrones, vehículos rojo y azul claro, chispa amarilla plana, sin glow), `neon` (la paleta original con glow; el nodo por encender sube a `#8a8fb5` para llegar a 3:1) y `retro` (fósforo verde: los vehículos comparten tinta media y la chispa, las placas y los nodos encendidos usan el tono brillante; scanlines y viñeta). Guardado en `localStorage` (`av_skin_chispa`). Spec: `specs/15-skins-chispa-caida.md`.
+- **Pendiente:** controles táctiles. El juego se diseñó en game-jam en 3 specs: núcleo (SPEC 14, implementada), contenido y pulido (en `specs/game-jam/chispa/`).
 - **Referencia original:** ninguna (game-jam con el tema Frogger).
 
-Todos los motores usan resolución interna 800×600 y se registran en `ENGINES` (`lib/games/registry.ts`). `asteroids`, `arkanoid` y `snake` tienen `supportsSkins: true`; `tetris` y `chispa` siguen con su paleta fija hasta tener su propia spec de skins. Los cuatro primeros declaran `touchControls` (mando virtual, SPEC 13), exportado como `TOUCH_CONTROLS` desde su `constants.ts`.
+Todos los motores usan resolución interna 800×600 y se registran en `ENGINES` (`lib/games/registry.ts`). Los cinco tienen `supportsSkins: true` (CAÍDA y CHISPA desde la SPEC 15). Los cuatro primeros declaran `touchControls` (mando virtual, SPEC 13), exportado como `TOUCH_CONTROLS` desde su `constants.ts`.
 
 ## Juegos pendientes (arena simulada)
 
