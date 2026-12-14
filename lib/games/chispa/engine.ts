@@ -39,7 +39,13 @@ import {
 } from "./constants";
 import { colOf, hitsVehicle, objectCount, objectX, platformUnder, snapToCell } from "./entities";
 import type { Chispa, DeathCause, Lane } from "./entities";
-import { createChispaSprites } from "./sprites";
+import {
+  VEHICLE_H,
+  VEHICLE_INSET_X,
+  createChispaSprites,
+  vehicleColor,
+  vehicleKey,
+} from "./sprites";
 import { createCrtLayer } from "../crt-layer";
 import { DEFAULT_SKIN, isSkinId, type SkinId } from "../skins";
 import type {
@@ -111,6 +117,9 @@ export function createChispaGame(
   // ── Estado de la instancia ────────────────────────────────────────────────
   let phase: ChispaPhase = "ready";
   let lanes: Lane[] = createLanes();
+  // Carriles de carretera en orden (el color del vehículo alterna por índice) y su sprite.
+  let roadLanes: Lane[] = [];
+  let roadSprites: HTMLCanvasElement[] = [];
   const laneByRow = new Map<number, Lane>();
   let chispa: Chispa = startChispa();
   let nodesLit: boolean[] = new Array<boolean>(NODE_COUNT).fill(false);
@@ -133,6 +142,19 @@ export function createChispaGame(
   const indexLanes = () => {
     laneByRow.clear();
     for (const lane of lanes) laneByRow.set(lane.row, lane);
+    roadLanes = lanes.filter((lane) => lane.kind === "road");
+    syncRoadSprites();
+  };
+
+  /** Sprite de cada carril de carretera; se recalcula al cambiar carriles o cachés. */
+  const syncRoadSprites = () => {
+    roadSprites = roadLanes.map((lane, idx) => {
+      const sprite = sprites.vehicles.get(
+        vehicleKey(lane.size, lane.dir, vehicleColor(palette, idx)),
+      );
+      if (!sprite) throw new Error("createChispaGame: falta el sprite de un vehículo");
+      return sprite;
+    });
   };
   indexLanes();
 
@@ -393,36 +415,11 @@ export function createChispaGame(
 
   const drawNodes = () => {
     const cy = rowY(NODE_ROW) + CELL / 2;
-    ctx.save();
-    NODE_COLS.forEach((col, i) => {
-      const cx = col * CELL + CELL / 2;
-      const r = 16;
-      ctx.beginPath();
-      for (let k = 0; k < 6; k++) {
-        const a = Math.PI / 6 + (k * Math.PI) / 3;
-        const px = cx + Math.cos(a) * r;
-        const py = cy + Math.sin(a) * r;
-        if (k === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      if (nodesLit[i]) {
-        ctx.fillStyle = palette.nodeOn;
-        if (palette.nodeGlow > 0) {
-          ctx.shadowColor = palette.nodeOn;
-          ctx.shadowBlur = palette.nodeGlow;
-        }
-        ctx.fill();
-        ctx.shadowBlur = 0;
-      } else {
-        ctx.strokeStyle = palette.nodeOff;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = palette.nodeOff;
-        ctx.fillRect(cx - 2, cy - 2, 4, 4);
-      }
-    });
-    ctx.restore();
+    for (let i = 0; i < NODE_COUNT; i++) {
+      const sprite = nodesLit[i] ? sprites.nodeOn : sprites.nodeOff;
+      const c = sprite.width / 2; // el sprite está centrado en el hexágono
+      ctx.drawImage(sprite, NODE_COLS[i] * CELL + CELL / 2 - c, cy - c);
+    }
   };
 
   /** Recorre los objetos visibles de un carril. */
@@ -460,35 +457,19 @@ export function createChispaGame(
   };
 
   const drawVehicles = () => {
-    ctx.save();
-    lanes
-      .filter((lane) => lane.kind === "road")
-      .forEach((lane, idx) => {
-        const color = idx % 2 === 0 ? palette.vehicleA : palette.vehicleB;
-        const y = rowY(lane.row) + VEHICLE_INSET_Y;
-        const h = CELL - VEHICLE_INSET_Y * 2;
-        forEachVisible(lane, (x, w) => {
-          const bx = x + 4;
-          const bw = w - 8;
-          ctx.fillStyle = color;
-          if (palette.glow > 0) {
-            ctx.shadowColor = color;
-            ctx.shadowBlur = palette.glow;
-          }
-          ctx.fillRect(bx, y, bw, h);
-          ctx.shadowBlur = 0;
-          // Cabina oscura y faros en el lado de avance.
-          ctx.fillStyle = palette.background;
-          const cabW = Math.min(14, bw / 3);
-          const cabX = lane.dir === 1 ? bx + bw - cabW - 6 : bx + 6;
-          ctx.fillRect(cabX, y + 6, cabW, h - 12);
-          ctx.fillStyle = palette.headlight;
-          const fx = lane.dir === 1 ? bx + bw - 3 : bx;
-          ctx.fillRect(fx, y + 4, 3, 5);
-          ctx.fillRect(fx, y + h - 9, 3, 5);
-        });
-      });
-    ctx.restore();
+    for (let idx = 0; idx < roadLanes.length; idx++) {
+      const lane = roadLanes[idx];
+      const sprite = roadSprites[idx];
+      // El sprite lleva el halo alrededor de la caja: se desplaza su margen.
+      const pad = (sprite.height - VEHICLE_H) / 2;
+      const top = rowY(lane.row) + VEHICLE_INSET_Y - pad;
+      const w = lane.size * CELL;
+      const n = objectCount(lane);
+      for (let i = 0; i < n; i++) {
+        const x = objectX(lane, i);
+        if (x + w > 0 && x < W) ctx.drawImage(sprite, x + VEHICLE_INSET_X - pad, top);
+      }
+    }
   };
 
   const drawChispa = () => {
@@ -510,11 +491,20 @@ export function createChispaGame(
       return;
     }
 
-    const color = dead ? palette.chispaDead : palette.chispa;
+    if (!dead) {
+      // Viva: sprite prerrenderizado con halo y núcleo.
+      const c = sprites.chispa.width / 2;
+      ctx.drawImage(sprites.chispa, cx - c, cy - c);
+      ctx.restore();
+      return;
+    }
+
+    // Muerte por choque o tiempo: vectorial (dura DEATH_PAUSE_S y solo hay una).
+    const color = palette.chispaDead;
     const r = CHISPA_HITBOX / 2;
     // Rombo de energía con halo.
     if (palette.chispaGlow > 0) {
-      ctx.shadowColor = dead ? palette.chispaDead : palette.chispaHalo;
+      ctx.shadowColor = palette.chispaDead;
       ctx.shadowBlur = palette.chispaGlow;
     }
     ctx.fillStyle = color;
@@ -527,10 +517,10 @@ export function createChispaGame(
     ctx.fill();
     ctx.shadowBlur = 0;
     // Núcleo.
-    ctx.fillStyle = dead ? palette.background : palette.chispaCore;
+    ctx.fillStyle = palette.background;
     ctx.fillRect(cx - 3, cy - 3, 6, 6);
 
-    if (dead && deathCause === "crash") {
+    if (deathCause === "crash") {
       // Destello en aspa.
       ctx.strokeStyle = palette.chispaDead;
       ctx.lineWidth = 2;
@@ -715,6 +705,7 @@ export function createChispaGame(
       palette = PALETTES[isSkinId(skin) ? skin : DEFAULT_SKIN];
       crtLayer = createCrtLayer(W, H, palette);
       sprites = createChispaSprites(palette, pixelFont, inputMode);
+      syncRoadSprites();
       draw(); // repinta aunque el motor esté en pausa
     },
 

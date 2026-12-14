@@ -4,13 +4,46 @@
 // pantalla (como createCrtLayer) a partir de la paleta activa, y el motor lo
 // copia con drawImage. El motor las regenera enteras en setSkin y setInputMode.
 
-import { CELL, H, MEDIAN_ROW, RIVER_ROWS, ROAD_ROWS, START_ROW, W } from "./constants";
+import {
+  CELL,
+  CHISPA_HITBOX,
+  H,
+  LANE_LAYOUT,
+  MEDIAN_ROW,
+  RIVER_ROWS,
+  ROAD_ROWS,
+  START_ROW,
+  VEHICLE_INSET_Y,
+  W,
+} from "./constants";
 import type { ChispaPalette } from "./constants";
 import type { InputMode } from "../types";
 
 export interface ChispaSprites {
   background: HTMLCanvasElement; // 800×600: fondo + drawBands completo (canal, olas, carretera, discontinuas, zonas seguras)
+  vehicles: Map<string, HTMLCanvasElement>; // clave `${size}|${dir}|${color}`, con glow y margen
+  nodeOn: HTMLCanvasElement; // hexágono encendido con glow
+  nodeOff: HTMLCanvasElement; // hexágono apagado
+  chispa: HTMLCanvasElement; // rombo vivo con halo y núcleo
 }
+
+export const SPRITE_GLOW_PAD = 2; // margen = glow × SPRITE_GLOW_PAD por lado, para no recortar el halo
+
+/** Radio del hexágono de los nodos, en px. */
+export const NODE_RADIUS = 16;
+/** Alto de los vehículos y margen horizontal de su caja dentro de la celda. */
+export const VEHICLE_H = CELL - VEHICLE_INSET_Y * 2;
+export const VEHICLE_INSET_X = 4;
+
+/** Margen de un sprite con halo: nunca menor que `min` (trazos que salen del borde). */
+export const glowPad = (glow: number, min = 0): number => Math.max(min, glow * SPRITE_GLOW_PAD);
+
+export const vehicleKey = (size: number, dir: number, color: string): string =>
+  `${size}|${dir}|${color}`;
+
+/** Color de los vehículos del carril de carretera n.º `roadIndex` (alternos). */
+export const vehicleColor = (palette: ChispaPalette, roadIndex: number): string =>
+  roadIndex % 2 === 0 ? palette.vehicleA : palette.vehicleB;
 
 const rowY = (row: number): number => row * CELL;
 
@@ -80,6 +113,89 @@ function drawBackground(ctx: CanvasRenderingContext2D, palette: ChispaPalette) {
   }
 }
 
+/** Vehículo con su halo; la caja empieza en (pad, pad). */
+function createVehicle(palette: ChispaPalette, size: number, dir: number, color: string) {
+  const pad = glowPad(palette.glow);
+  const bw = size * CELL - VEHICLE_INSET_X * 2;
+  const h = VEHICLE_H;
+  const { canvas, ctx } = createLayer(bw + pad * 2, h + pad * 2);
+  const bx = pad;
+  const y = pad;
+  ctx.fillStyle = color;
+  if (palette.glow > 0) {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = palette.glow;
+  }
+  ctx.fillRect(bx, y, bw, h);
+  ctx.shadowBlur = 0;
+  // Cabina oscura y faros en el lado de avance.
+  ctx.fillStyle = palette.background;
+  const cabW = Math.min(14, bw / 3);
+  const cabX = dir === 1 ? bx + bw - cabW - 6 : bx + 6;
+  ctx.fillRect(cabX, y + 6, cabW, h - 12);
+  ctx.fillStyle = palette.headlight;
+  const fx = dir === 1 ? bx + bw - 3 : bx;
+  ctx.fillRect(fx, y + 4, 3, 5);
+  ctx.fillRect(fx, y + h - 9, 3, 5);
+  return canvas;
+}
+
+/** Hexágono de nodo centrado en (c, c), con c = NODE_RADIUS + pad. */
+function createNode(palette: ChispaPalette, lit: boolean) {
+  const pad = lit ? glowPad(palette.nodeGlow, 2) : 2;
+  const c = NODE_RADIUS + pad;
+  const { canvas, ctx } = createLayer(c * 2, c * 2);
+  ctx.beginPath();
+  for (let k = 0; k < 6; k++) {
+    const a = Math.PI / 6 + (k * Math.PI) / 3;
+    const px = c + Math.cos(a) * NODE_RADIUS;
+    const py = c + Math.sin(a) * NODE_RADIUS;
+    if (k === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  if (lit) {
+    ctx.fillStyle = palette.nodeOn;
+    if (palette.nodeGlow > 0) {
+      ctx.shadowColor = palette.nodeOn;
+      ctx.shadowBlur = palette.nodeGlow;
+    }
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = palette.nodeOff;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = palette.nodeOff;
+    ctx.fillRect(c - 2, c - 2, 4, 4);
+  }
+  return canvas;
+}
+
+/** Rombo vivo con halo y núcleo, centrado en (c, c), con c = CHISPA_HITBOX / 2 + pad. */
+function createChispa(palette: ChispaPalette) {
+  const r = CHISPA_HITBOX / 2;
+  const pad = glowPad(palette.chispaGlow, 1);
+  const c = r + pad;
+  const { canvas, ctx } = createLayer(c * 2, c * 2);
+  if (palette.chispaGlow > 0) {
+    ctx.shadowColor = palette.chispaHalo;
+    ctx.shadowBlur = palette.chispaGlow;
+  }
+  ctx.fillStyle = palette.chispa;
+  ctx.beginPath();
+  ctx.moveTo(c, c - r);
+  ctx.lineTo(c + r * 0.7, c);
+  ctx.lineTo(c, c + r);
+  ctx.lineTo(c - r * 0.7, c);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // Núcleo.
+  ctx.fillStyle = palette.chispaCore;
+  ctx.fillRect(c - 3, c - 3, 6, 6);
+  return canvas;
+}
+
 export function createChispaSprites(
   palette: ChispaPalette,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- se usan al prerrenderizar los textos de inicio
@@ -89,5 +205,20 @@ export function createChispaSprites(
 ): ChispaSprites {
   const background = createLayer(W, H);
   drawBackground(background.ctx, palette);
-  return { background: background.canvas };
+
+  // Como máximo 10 claves: carriles de carretera × 2 colores alternos.
+  const vehicles = new Map<string, HTMLCanvasElement>();
+  LANE_LAYOUT.filter((cfg) => cfg.kind === "road").forEach((cfg, idx) => {
+    const color = vehicleColor(palette, idx);
+    const key = vehicleKey(cfg.size, cfg.dir, color);
+    if (!vehicles.has(key)) vehicles.set(key, createVehicle(palette, cfg.size, cfg.dir, color));
+  });
+
+  return {
+    background: background.canvas,
+    vehicles,
+    nodeOn: createNode(palette, true),
+    nodeOff: createNode(palette, false),
+    chispa: createChispa(palette),
+  };
 }
