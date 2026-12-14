@@ -228,7 +228,7 @@ export function createChispaSprites(
 
 ### Resultados
 
-Se rellena al implementar (paso 1 «antes», paso 8 «después»). FPS y p95 son la media de las lecturas del overlay durante la grabación; _Paint_ es el tiempo total de pintado, rasterizado y composición en los 20 s de la traza (≈ 1 200 frames).
+Rellenada al implementar (paso 1 «antes», paso 8 «después»). FPS y p95 son la media de las lecturas del overlay durante la grabación; _Paint_ es el tiempo total de pintado, rasterizado y composición en los 20 s de la traza (≈ 1 200 frames).
 
 **Cómo se midió.** La grabación se automatizó con `puppeteer-core` sobre Chrome estable con ventana (no _headless_), perfil temporal sin extensiones, 1440×900 y 60 Hz, contra `npm run build && npm run start`, con `Emulation.setCPUThrottlingRate` a 4x (lo mismo que _CPU: 4x slowdown_ de DevTools), traza de DevTools (`devtools.timeline`) y perfil de CPU con _source maps_ para el _Bottom-Up_. Para llegar a cada escenario en ~2 s se compiló con parches **temporales, nunca commiteados**, que solo fuerzan el estado: SERPENTINA arranca con longitud 44 y quieta, ROCAS en oleada 2 con el triple disparo recargado e invulnerable y disparando, BLOQUE BUSTER con la paleta siguiendo a la pelota, CAÍDA con 10 filas llenas, CHISPA sin muertes y con el APAGÓN recargado en C. Máquina: Mac con Apple Silicon.
 
@@ -240,20 +240,30 @@ Se rellena al implementar (paso 1 «antes», paso 8 «después»). FPS y p95 son
 
 - **SERPENTINA:** el bucle de segmentos de `drawSnake` suma el 11,1 % (y, aunque se le atribuyera todo el `fillRect` nativo, 22,8 %). Por debajo del 25 %: **no se aplica** el cuerpo en un solo path.
 - **BLOQUE BUSTER:** `drawSpriteScene` tiene un 6,8 % propio; el `drawImage` nativo pesa un 33,7 %, pero es el de todos los sprites, no el del filtro. Una prueba A/B en el mismo build, quitando solo `ctx.filter` de los bloques grises, no cambia nada medible (`drawImage` 35,6 % con filtro y 41,9 % sin él; _Painting_ 539 y 634 ms en 20 s: ruido). El coste de `ctx.filter` no llega al 25 %: **no se aplica**.
-- **ROCAS:** `emitStats` no aparece entre las 20 funciones con más _Self time_; el render de `GamePlayer` que provoca supone un 3,4 % y el repintado del HUD (~13 por segundo) 12,8 ms en 20 s. **No se aplica**: el HUD sigue mostrando `3x N.Ns`.
+- **ROCAS:** `emitStats` no aparece entre las 12 funciones con más _Self time_; el render de `GamePlayer` que provoca supone un 3,4 % y el repintado del HUD (~13 por segundo) 12,8 ms en 20 s. **No se aplica**: el HUD sigue mostrando `3x N.Ns`.
 
 **Coste del overlay** (CHISPA B, mismo escenario con y sin `?perf=1`): +45 ms de _scripting_ en 20 s (≈ 0,04 ms por frame). Tras la medición se cambió `toLocaleString` por un `Intl.NumberFormat` reutilizado, que era lo más caro del overlay.
 
-| Escenario                  | FPS antes | p95 antes (ms) | Paint antes (ms) | FPS después | p95 después (ms) | Paint después (ms) | Arreglo aplicado              |
-| -------------------------- | --------- | -------------- | ---------------- | ----------- | ---------------- | ------------------ | ----------------------------- |
-| CHISPA A — inicio          | 59,9      | 0,46           | 1 251            |             |                  |                    |                               |
-| CHISPA B — tráfico         | 59,9      | 0,24           | 998              |             |                  |                    |                               |
-| CHISPA C — APAGÓN          | 59,9      | 0,25           | 1 057            |             |                  |                    |                               |
-| SERPENTINA — longitud ≥ 40 | 59,8      | 0,22           | 1 156            |             |                  |                    | Medido, no aplicado (regla 6) |
-| BLOQUE BUSTER — nivel 1    | 59,8      | 0,41           | 1 333            |             |                  |                    | Medido, no aplicado (regla 6) |
-| ROCAS — triple disparo     | 59,9      | 0,31           | 1 139            |             |                  |                    | Medido, no aplicado (regla 6) |
-| CAÍDA — mitad de tablero   | 59,8      | 0,31           | 1 042            |             |                  |                    |                               |
-| Nav sobre el canvas        | 59,9      | 0,21           | 986              |             |                  |                    | Medido, no aplicado (regla 5) |
+| Escenario                  | FPS antes | p95 antes (ms) | Paint antes (ms) | FPS después | p95 después (ms) | Paint después (ms) | Arreglo aplicado                                                        |
+| -------------------------- | --------- | -------------- | ---------------- | ----------- | ---------------- | ------------------ | ----------------------------------------------------------------------- |
+| CHISPA A — inicio          | 59,9      | 0,46           | 1 251            | 59,8        | 0,11             | 253                | CSS común (paso 2) + capas de inicio y CTA (paso 6)                     |
+| CHISPA B — tráfico         | 59,9      | 0,24           | 998              | 59,9        | 0,12             | 305                | CSS común (paso 2) + fondo y sprites (pasos 4–5) + `emitStats` (paso 6) |
+| CHISPA C — APAGÓN          | 59,9      | 0,25           | 1 057            | 59,9        | 0,16             | 400                | CSS común (paso 2) + fondo y sprites (pasos 4–5) + `emitStats` (paso 6) |
+| SERPENTINA — longitud ≥ 40 | 59,8      | 0,22           | 1 156            | 59,9        | 0,11             | 304                | CSS común (paso 2); cuerpo en un path: medido, no aplicado (regla 6)    |
+| BLOQUE BUSTER — nivel 1    | 59,8      | 0,41           | 1 333            | 59,9        | 0,32             | 565                | CSS común (paso 2); sprites filtrados: medido, no aplicado (regla 6)    |
+| ROCAS — triple disparo     | 59,9      | 0,31           | 1 139            | 59,8        | 0,50             | 622                | CSS común (paso 2); segundos enteros: medido, no aplicado (regla 6)     |
+| CAÍDA — mitad de tablero   | 59,8      | 0,31           | 1 042            | 59,9        | 0,21             | 364                | CSS común (paso 2); motor: medido, no aplicado (fuera de alcance)       |
+| Nav sobre el canvas        | 59,9      | 0,21           | 986              | 59,8        | 0,14             | 343                | CSS común (paso 2); nav opaca: medido, no aplicado (regla 5)            |
+
+**Lectura del «después».** Todos los escenarios siguen a 60 FPS con p95 ≤ 0,5 ms. El _Painting_ baja entre un 45 % y un 80 % en todos: con el fondo animado por `transform` el documento solo se pinta cuando cambia el HUD o el overlay (de ~1 200 _Paint_ en 20 s a 33–69, y 281 en ROCAS por su HUD). En CHISPA el _scripting_ baja de 140 a 76 ms (B) y de 251 a 69 ms (A) en 20 s, y el _Bottom-Up_ queda dominado por `drawImage`. Con el overlay desactivado, CHISPA B gasta 64 ms de _scripting_ frente a 76 con él.
+
+**Comprobación visual** (capturas del canvas con el mundo congelado, comparadas píxel a píxel con las de antes de la spec, en `clasico`, `neon` y `retro`):
+
+- CHISPA partida y APAGÓN: diferencia máxima de 5/255 por canal (redondeo al componer sprites con alfa). Halos completos.
+- CHISPA inicio (teclado y táctil): mismas métricas de texto; solo cambia el suavizado de los bordes de las letras, que no se distingue ni ampliado 4x. Para conseguirlo, las capas con texto aplican el mismo `letter-spacing` que Chrome hereda del CSS en el canvas visible (0,28 px por carácter con DPR 2) y que un canvas fuera del DOM no hereda.
+- Cambio de skin en caliente (`clasico` → `neon` → `retro` → `clasico`) y de teclado a táctil y vuelta en la pantalla de inicio: idéntico a cargar la página con esa skin y ese modo (0 píxeles con diferencia > 8).
+- SERPENTINA y BLOQUE BUSTER: sin cambios en el motor; capturas idénticas.
+- Home y `/juegos/<id>/jugar`: el fondo y las scanlines del CRT se ven igual.
 
 ---
 
