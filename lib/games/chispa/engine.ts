@@ -625,12 +625,12 @@ export function createChispaGame(
   };
 
   /** Panel opaco tras los controles: el tráfico quieto no compite con las teclas. */
-  const drawPanel = (y: number, h: number) => {
+  const drawPanel = (x: number, y: number, h: number) => {
     ctx.fillStyle = palette.panel;
-    ctx.fillRect(170, y, W - 340, h);
+    ctx.fillRect(x, y, W - 2 * x, h);
     ctx.strokeStyle = palette.laneLine;
     ctx.lineWidth = 1;
-    ctx.strokeRect(170.5, y + 0.5, W - 341, h - 1);
+    ctx.strokeRect(x + 0.5, y + 0.5, W - 2 * x - 1, h - 1);
   };
 
   const drawStartScreen = () => {
@@ -659,7 +659,7 @@ export function createChispaGame(
       ctx.fillText("Y EL CANAL Y ENCIENDE", W / 2, 216);
       ctx.fillText("LOS 5 NODOS", W / 2, 252);
 
-      drawPanel(300, 170);
+      drawPanel(80, 300, 170); // más ancho: las flechas de 20 px ocupan ~60 px cada una
       drawControl(["◄", "▲", "►", "▼"], "SALTAR", 337);
       drawControl(["DESLIZA"], "SALTAR", 385);
       drawControl(["APAGÓN"], "APAGÓN", 433);
@@ -668,12 +668,15 @@ export function createChispaGame(
       ctx.fillText("CRUZA LA AUTOPISTA Y EL CANAL", W / 2, 206);
       ctx.fillText("Y ENCIENDE LOS 5 NODOS", W / 2, 226);
 
-      drawPanel(298, 184);
+      drawPanel(170, 298, 184);
       drawControl(["←", "↑", "→", "↓"], "SALTAR", 330);
       drawControl(["W", "A", "S", "D"], "SALTAR", 370);
       drawControl(["ESPACIO"], "APAGÓN", 410);
       drawControl(["P", "ESC"], "PAUSA", 450);
     }
+
+    // En táctil la CTA cae sobre la carretera: franja opaca fija para que el tráfico no compita.
+    if (touch) drawPanel(40, 498, 44);
 
     // Llamada a la acción: único elemento con parpadeo.
     if (Math.floor(performance.now() / 500) % 2 === 0) {
