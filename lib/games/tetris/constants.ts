@@ -2,6 +2,7 @@
 // desde references/started-games/03-tetris/game.js; las de canvas, layout y
 // colores son nuevas del port.
 
+import type { SkinId } from "../skins";
 import type { TouchControls } from "../types";
 
 // ── Controles táctiles (SPEC 13) ────────────────────────────────────────────
@@ -104,33 +105,134 @@ export const MIN_DROP_INTERVAL = 100; // ms
 
 // ── Dibujo ──────────────────────────────────────────────────────────────────
 export const GHOST_ALPHA = 0.2;
-export const BLOCK_HIGHLIGHT = "rgba(255,255,255,0.12)";
 export const BLOCK_HIGHLIGHT_H = 4;
 export const GRID_LINE_WIDTH = 0.5;
-/** Desenfoque del brillo neón del título y el CTA. */
-export const GLOW_BLUR = 10;
 /** Lado de la vista de la siguiente pieza, en celdas. */
 export const NEXT_GRID = 4;
 
-// ── Colores (paleta neón del vault) ─────────────────────────────────────────
-export const COLORS = {
-  background: "#000000",
-  grid: "#4a4f70", // --ink-faint
-  text: "#e6e9ff", // --ink
-  title: "#00f5ff", // --cyan
-  dim: "#8a8fb5", // --ink-dim
-  accent: "#f5ff00", // --yellow
-} as const;
+// ── Paletas (skins) ─────────────────────────────────────────────────────────
+/** Relleno de un bloque: liso, rayas, puntos o solo contorno (`retro`). */
+export type BlockPattern = "solid" | "stripes" | "dots" | "outline";
 
-/** Color por tipo de pieza. Índice 0 sin uso. */
-export const PIECE_COLORS = [
-  "",
-  "#00f5ff", // I  --cyan
-  "#f5ff00", // O  --yellow
-  "#ff006e", // T  --magenta
-  "#00ff88", // S  --green
-  "#ff3b3b", // Z
-  "#3d7bff", // J
-  "#ff8a00", // L
-  "#8a8fb5", // N  --ink-dim (tuerca)
-] as const;
+export interface TetrisPalette {
+  background: string;
+  grid: string; // rejilla interior del pozo y marco de SIGUIENTE
+  border: string; // borde exterior del pozo
+  text: string; // valores del panel y controles
+  title: string; // etiquetas, título y teclas
+  dim: string; // subtítulo y acciones
+  accent: string; // CTA
+  pieces: readonly string[]; // índice 1..8 (I, O, T, S, Z, J, L, N); el 0 queda vacío ("")
+  patterns: readonly BlockPattern[]; // índice 1..8; el 0 queda "solid"
+  highlight: string; // franja superior de brillo; "" = sin brillo
+  veil: string; // velo de la pantalla de inicio
+  glow: number; // shadowBlur de los bloques (0 en las tres; reservado)
+  titleGlow: number;
+  ctaGlow: number;
+  scanlines: boolean;
+  vignette: boolean;
+}
+
+const SOLID_PATTERNS: readonly BlockPattern[] = new Array<BlockPattern>(PIECE_COUNT + 1).fill(
+  "solid",
+);
+
+export const PALETTES: Record<SkinId, TetrisPalette> = {
+  // Colores planos y saturados, sin glow ni brillo; rejilla casi invisible.
+  clasico: {
+    background: "#000000",
+    grid: "#262626",
+    border: "#8a8a8a",
+    text: "#ffffff",
+    title: "#ffffff",
+    dim: "#a8a8a8",
+    accent: "#ffffff",
+    pieces: [
+      "",
+      "#00c8e0",
+      "#f0d000",
+      "#b84fe0",
+      "#28c850",
+      "#e03030",
+      "#3d6bff",
+      "#f08000",
+      "#a0a0a0",
+    ],
+    patterns: SOLID_PATTERNS,
+    highlight: "",
+    veil: "rgba(0, 0, 0, 0.7)",
+    glow: 0,
+    titleGlow: 0,
+    ctaGlow: 0,
+    scanlines: false,
+    vignette: false,
+  },
+  // Paleta neón del vault (la original, sin cambios visibles).
+  neon: {
+    background: "#000000",
+    grid: "#4a4f70", // --ink-faint
+    border: "#4a4f70",
+    text: "#e6e9ff", // --ink
+    title: "#00f5ff", // --cyan
+    dim: "#8a8fb5", // --ink-dim
+    accent: "#f5ff00", // --yellow
+    pieces: [
+      "",
+      "#00f5ff",
+      "#f5ff00",
+      "#ff006e",
+      "#00ff88",
+      "#ff3b3b",
+      "#3d7bff",
+      "#ff8a00",
+      "#8a8fb5",
+    ],
+    patterns: SOLID_PATTERNS,
+    highlight: "rgba(255,255,255,0.12)",
+    veil: "rgba(0, 0, 0, 0.7)",
+    glow: 0,
+    titleGlow: 20,
+    ctaGlow: 10,
+    scanlines: false,
+    vignette: false,
+  },
+  // Fósforo verde en dos tonos: las 8 piezas se distinguen por tono + patrón.
+  retro: {
+    background: "#030803",
+    grid: "#1d5a28",
+    border: "#46d65a",
+    text: "#b6ffb0",
+    title: "#b6ffb0",
+    dim: "#46d65a",
+    accent: "#b6ffb0",
+    pieces: [
+      "",
+      "#b6ffb0",
+      "#46d65a",
+      "#b6ffb0",
+      "#46d65a",
+      "#b6ffb0",
+      "#46d65a",
+      "#b6ffb0",
+      "#46d65a",
+    ],
+    patterns: [
+      "solid",
+      "solid",
+      "solid",
+      "stripes",
+      "stripes",
+      "dots",
+      "dots",
+      "outline",
+      "outline",
+    ],
+    highlight: "",
+    veil: "rgba(3, 8, 3, 0.7)",
+    glow: 0,
+    titleGlow: 0,
+    ctaGlow: 0,
+    scanlines: true,
+    vignette: true,
+  },
+};
