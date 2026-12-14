@@ -31,6 +31,8 @@ import {
   START_COL,
   START_LEVEL,
   START_ROW,
+  SWIPE_MIN_PX,
+  TAP_MAX_PX,
   TIME_BONUS_PER_S,
   VEHICLE_INSET_Y,
   W,
@@ -41,7 +43,13 @@ import { colOf, hitsVehicle, objectCount, objectX, platformUnder, snapToCell } f
 import type { Chispa, DeathCause, Lane } from "./entities";
 import { createCrtLayer } from "../crt-layer";
 import { DEFAULT_SKIN, isSkinId, type SkinId } from "../skins";
-import type { EngineCallbacks, EngineInstance, EngineOptions } from "../types";
+import type {
+  EngineCallbacks,
+  EngineInstance,
+  EngineOptions,
+  InputAction,
+  InputMode,
+} from "../types";
 
 export type ChispaPhase = "ready" | "playing" | "gameover";
 
@@ -94,6 +102,8 @@ export function createChispaGame(
   let palette = PALETTES[isSkinId(options.skin) ? options.skin : DEFAULT_SKIN];
   // Capa CRT (scanlines y viñeta) prerrenderizada; null si la skin no la usa.
   let crtLayer = createCrtLayer(W, H, palette);
+  // Modo de entrada: solo cambia los textos de la pantalla de inicio.
+  let inputMode: InputMode = options.inputMode;
 
   // ── Estado de la instancia ────────────────────────────────────────────────
   let phase: ChispaPhase = "ready";
@@ -281,7 +291,51 @@ export function createChispaGame(
     if (dir) jump(dir);
   };
 
+  // Gestos sobre el canvas (dedo o lápiz; el ratón no cambia): tocar en la
+  // pantalla de inicio empieza y deslizar salta una celda en la dirección
+  // dominante. Un gesto hace como mucho un salto: para otro hay que levantar el dedo.
+  let gesture: { id: number; x: number; y: number; moved: boolean; used: boolean } | null = null;
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === "mouse" || gesture) return;
+    gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, used: false };
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Puntero ya liberado: el gesto sigue sin captura.
+    }
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (!gesture || gesture.id !== e.pointerId || gesture.used) return;
+    const dx = e.clientX - gesture.x;
+    const dy = e.clientY - gesture.y;
+    const dist = Math.max(Math.abs(dx), Math.abs(dy));
+    if (dist > TAP_MAX_PX) gesture.moved = true;
+    if (paused || phase !== "playing" || deathTimer > 0) return;
+    if (dist < SWIPE_MIN_PX) return;
+    gesture.used = true;
+    // Eje dominante; en empate, el vertical (avanzar).
+    jump(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (!gesture || gesture.id !== e.pointerId) return;
+    const tapped = !gesture.moved;
+    gesture = null;
+    // Tocar en partida no hace nada (evita saltos o APAGONES accidentales).
+    if (tapped && !paused && phase === "ready") startGame();
+  };
+
+  const onPointerCancel = (e: PointerEvent) => {
+    if (gesture?.id === e.pointerId) gesture = null;
+  };
+
   window.addEventListener("keydown", onKeyDown);
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerCancel);
 
   // ── Update ────────────────────────────────────────────────────────────────
   /** Avanza los carriles salvo durante el APAGÓN. Devuelve true si el mundo se movió. */
@@ -535,16 +589,22 @@ export function createChispaGame(
     ctx.restore();
   };
 
+  /** Medidas de las teclas dibujadas: en táctil, texto de 20 px y cajas de 44 px de alto. */
+  const keyMetrics = () =>
+    inputMode === "touch" ? { font: 20, height: 44, minW: 44 } : { font: 10, height: 26, minW: 30 };
+
   const keyWidth = (label: string): number => {
-    ctx.font = `10px ${pixelFont}`;
-    return Math.max(30, ctx.measureText(label).width + 18);
+    const m = keyMetrics();
+    ctx.font = `${m.font}px ${pixelFont}`;
+    return Math.max(m.minW, ctx.measureText(label).width + 18);
   };
 
   const drawKey = (label: string, x: number, y: number): number => {
+    const m = keyMetrics();
     const w = keyWidth(label);
     ctx.strokeStyle = palette.controls;
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(x, y - 13, w, 26);
+    ctx.strokeRect(x, y - m.height / 2, w, m.height);
     ctx.fillStyle = palette.controls;
     ctx.textAlign = "center";
     ctx.fillText(label, x + w / 2, y + 1);
@@ -560,11 +620,21 @@ export function createChispaGame(
 
     ctx.fillStyle = palette.controls;
     ctx.textAlign = "left";
-    ctx.font = `10px ${pixelFont}`;
+    ctx.font = `${keyMetrics().font}px ${pixelFont}`;
     ctx.fillText(action, W / 2 + 16, y + 1);
   };
 
+  /** Panel opaco tras los controles: el tráfico quieto no compite con las teclas. */
+  const drawPanel = (x: number, y: number, h: number) => {
+    ctx.fillStyle = palette.panel;
+    ctx.fillRect(x, y, W - 2 * x, h);
+    ctx.strokeStyle = palette.laneLine;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, W - 2 * x - 1, h - 1);
+  };
+
   const drawStartScreen = () => {
+    const touch = inputMode === "touch";
     ctx.fillStyle = palette.veil;
     ctx.fillRect(0, 0, W, H);
 
@@ -578,36 +648,50 @@ export function createChispaGame(
       ctx.shadowColor = palette.title;
       ctx.shadowBlur = palette.titleGlow;
     }
-    ctx.fillText("CHISPA", W / 2, 160);
+    ctx.fillText("CHISPA", W / 2, touch ? 120 : 160);
     ctx.shadowBlur = 0;
 
-    ctx.font = `10px ${pixelFont}`;
     ctx.fillStyle = palette.controls;
-    ctx.fillText("CRUZA LA AUTOPISTA Y EL CANAL", W / 2, 206);
-    ctx.fillText("Y ENCIENDE LOS 5 NODOS", W / 2, 226);
+    if (touch) {
+      // Textos de ≥ 24 px internos: legibles a 360 px de ancho CSS (SPEC 13).
+      ctx.font = `24px ${pixelFont}`;
+      ctx.fillText("CRUZA LA AUTOPISTA", W / 2, 180);
+      ctx.fillText("Y EL CANAL Y ENCIENDE", W / 2, 216);
+      ctx.fillText("LOS 5 NODOS", W / 2, 252);
 
-    // Panel opaco tras los controles: el tráfico quieto no compite con las teclas.
-    ctx.fillStyle = palette.panel;
-    ctx.fillRect(170, 298, W - 340, 184);
-    ctx.strokeStyle = palette.laneLine;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(170.5, 298.5, W - 341, 183);
+      drawPanel(80, 300, 170); // más ancho: las flechas de 20 px ocupan ~60 px cada una
+      drawControl(["◄", "▲", "►", "▼"], "SALTAR", 337);
+      drawControl(["DESLIZA"], "SALTAR", 385);
+      drawControl(["APAGÓN"], "APAGÓN", 433);
+    } else {
+      ctx.font = `10px ${pixelFont}`;
+      ctx.fillText("CRUZA LA AUTOPISTA Y EL CANAL", W / 2, 206);
+      ctx.fillText("Y ENCIENDE LOS 5 NODOS", W / 2, 226);
 
-    drawControl(["←", "↑", "→", "↓"], "SALTAR", 330);
-    drawControl(["W", "A", "S", "D"], "SALTAR", 370);
-    drawControl(["ESPACIO"], "APAGÓN", 410);
-    drawControl(["P", "ESC"], "PAUSA", 450);
+      drawPanel(170, 298, 184);
+      drawControl(["←", "↑", "→", "↓"], "SALTAR", 330);
+      drawControl(["W", "A", "S", "D"], "SALTAR", 370);
+      drawControl(["ESPACIO"], "APAGÓN", 410);
+      drawControl(["P", "ESC"], "PAUSA", 450);
+    }
+
+    // En táctil la CTA cae sobre la carretera: franja opaca fija para que el tráfico no compita.
+    if (touch) drawPanel(40, 498, 44);
 
     // Llamada a la acción: único elemento con parpadeo.
     if (Math.floor(performance.now() / 500) % 2 === 0) {
-      ctx.font = `14px ${pixelFont}`;
+      ctx.font = `${touch ? 24 : 14}px ${pixelFont}`;
       ctx.textAlign = "center";
       ctx.fillStyle = palette.cta;
       if (palette.ctaGlow > 0) {
         ctx.shadowColor = palette.cta;
         ctx.shadowBlur = palette.ctaGlow;
       }
-      ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 520);
+      ctx.fillText(
+        touch ? "TOCA LA PANTALLA PARA EMPEZAR" : "PULSA ESPACIO PARA EMPEZAR",
+        W / 2,
+        520,
+      );
     }
     ctx.restore();
   };
@@ -659,6 +743,7 @@ export function createChispaGame(
     setPaused(next: boolean) {
       if (paused === next) return;
       paused = next;
+      if (next) gesture = null; // al pausar se descarta el gesto en curso
       lastTime = null;
     },
 
@@ -674,7 +759,26 @@ export function createChispaGame(
       draw(); // repinta aunque el motor esté en pausa
     },
 
+    input(action: InputAction, pressed: boolean) {
+      // Mismas reglas que el teclado: en pausa o en gameover no hace nada.
+      if (!pressed || paused || phase === "gameover") return;
+      // Un solo toque hace una sola acción: el primary que empieza no lanza el APAGÓN.
+      if (phase === "ready") {
+        if (action === "primary") startGame();
+        return;
+      }
+      if (deathTimer > 0) return;
+      if (action === "primary") triggerBlackout();
+      else if (action !== "secondary") jump(action);
+    },
+
+    setInputMode(mode: InputMode) {
+      inputMode = mode;
+      draw(); // repinta los textos aunque el motor esté en pausa
+    },
+
     reset() {
+      gesture = null;
       initGame();
       lastTime = null;
       draw();
@@ -686,6 +790,11 @@ export function createChispaGame(
       if (rafId !== null) cancelAnimationFrame(rafId);
       rafId = null;
       window.removeEventListener("keydown", onKeyDown);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerup", onPointerUp);
+      canvas.removeEventListener("pointercancel", onPointerCancel);
+      gesture = null;
       crtLayer = null; // libera la capa de la skin
     },
   };

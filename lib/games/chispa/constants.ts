@@ -2,6 +2,7 @@
 // ajustables en la revisión visual (ver specs/14-juego-chispa-nucleo.md).
 
 import type { SkinId } from "../skins";
+import type { TouchControls } from "../types";
 import type { LaneKind } from "./entities";
 
 // ── Canvas y cuadrícula ─────────────────────────────────────────────────────
@@ -54,6 +55,17 @@ export const ENERGY_MAX = 100;
 export const ENERGY_PER_ROW = 5;
 export const ENERGY_PER_NODE = 15;
 export const BLACKOUT_S = 2.5;
+
+// ── Controles táctiles (SPEC 13 y SPEC 16) ──────────────────────────────────
+export const TOUCH_CONTROLS: TouchControls = {
+  dpad: ["up", "down", "left", "right"],
+  buttons: [{ action: "primary", label: "APAGÓN" }],
+  // Sin `repeat`: cada pulsación es un salto de una celda.
+};
+/** Movimiento máximo (px CSS) para que un toque cuente como «tocar». */
+export const TAP_MAX_PX = 10;
+/** Desplazamiento mínimo (px CSS) para que un gesto cuente como «deslizar». */
+export const SWIPE_MIN_PX = 24;
 
 // ── Niveles ─────────────────────────────────────────────────────────────────
 export const LEVEL_SPEED_STEP = 0.08;

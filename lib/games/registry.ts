@@ -6,6 +6,7 @@ import { createArkanoidGame } from "./arkanoid/engine";
 import { TOUCH_CONTROLS as ARKANOID_TOUCH } from "./arkanoid/constants";
 import { createAsteroidsGame } from "./asteroids/engine";
 import { createChispaGame } from "./chispa/engine";
+import { TOUCH_CONTROLS as CHISPA_TOUCH } from "./chispa/constants";
 import { TOUCH_CONTROLS as ASTEROIDS_TOUCH } from "./asteroids/constants";
 import { createSnakeGame } from "./snake/engine";
 import { TOUCH_CONTROLS as SNAKE_TOUCH } from "./snake/constants";
@@ -57,6 +58,6 @@ export const ENGINES: Record<GameEngine, EngineDefinition> = {
     label: "Juego CHISPA",
     hasLives: true,
     supportsSkins: true,
-    // Sin touchControls: el móvil jugable queda fuera de la SPEC 14.
+    touchControls: CHISPA_TOUCH,
   },
 };
