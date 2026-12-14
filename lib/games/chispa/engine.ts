@@ -40,9 +40,12 @@ import {
 import { colOf, hitsVehicle, objectCount, objectX, platformUnder, snapToCell } from "./entities";
 import type { Chispa, DeathCause, Lane } from "./entities";
 import {
+  CTA_Y,
   VEHICLE_H,
   VEHICLE_INSET_X,
   createChispaSprites,
+  drawCta,
+  drawStartStatic,
   vehicleColor,
   vehicleKey,
 } from "./sprites";
@@ -74,6 +77,15 @@ const JUMP_KEYS: Record<string, JumpDir> = {
   d: "right",
 };
 const IGNORED_TARGETS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
+
+/** true si la fuente pixel ya está cargada (sin ella, los textos prerrenderizados saldrían con otra). */
+function isFontReady(pixelFont: string): boolean {
+  try {
+    return document.fonts.check(`48px ${pixelFont}`);
+  } catch {
+    return false;
+  }
+}
 
 function isFormTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && IGNORED_TARGETS.has(target.tagName);
@@ -111,6 +123,8 @@ export function createChispaGame(
   let inputMode: InputMode = options.inputMode;
   // Cachés prerrenderizadas de la paleta y el modo activos (SPEC 17).
   let sprites = createChispaSprites(palette, pixelFont, inputMode);
+  // Las capas con texto solo se usan con la fuente pixel cargada; antes, vectorial.
+  let textLayersReady = isFontReady(pixelFont);
   // Medidor de frames (SPEC 17): solo existe con `?perf=1`.
   const meter = options.perf ? createFrameMeter() : null;
 
@@ -123,6 +137,7 @@ export function createChispaGame(
   const laneByRow = new Map<number, Lane>();
   let chispa: Chispa = startChispa();
   let nodesLit: boolean[] = new Array<boolean>(NODE_COUNT).fill(false);
+  let litCount = 0; // nodos encendidos en el ciclo actual (sustituye a filter(Boolean))
   let score = 0;
   let lives = LIVES_START;
   let level = START_LEVEL;
@@ -137,12 +152,17 @@ export function createChispaGame(
   let destroyed = false;
   let rafId: number | null = null;
   let lastTime: number | null = null;
-  let lastStatsKey: string | null = null;
 
   const indexLanes = () => {
     laneByRow.clear();
     for (const lane of lanes) laneByRow.set(lane.row, lane);
     roadLanes = lanes.filter((lane) => lane.kind === "road");
+    syncRoadSprites();
+  };
+
+  /** Regenera todas las cachés con la paleta, la fuente y el modo actuales. */
+  const rebuildSprites = () => {
+    sprites = createChispaSprites(palette, pixelFont, inputMode);
     syncRoadSprites();
   };
 
@@ -165,16 +185,49 @@ export function createChispaGame(
     return `${Math.floor(energy)}%`;
   };
 
+  // Último estado emitido, en primitivas: sin arrays ni strings en frames sin cambios.
+  let statsEmitted = false;
+  let prevScore = 0;
+  let prevLives = 0;
+  let prevLevel = 0;
+  let prevTimeS = 0;
+  let prevLit = 0;
+  let prevFreezeS = 0;
+  let prevReady = false;
+  let prevEnergy = 0;
+
   const emitStats = () => {
-    const lit = nodesLit.filter(Boolean).length;
+    const timeS = Math.ceil(timeLeft);
+    const freezeS = Math.ceil(freezeTimer);
+    const ready = energy >= ENERGY_MAX;
+    const energyPct = Math.floor(energy);
+    if (
+      statsEmitted &&
+      score === prevScore &&
+      lives === prevLives &&
+      level === prevLevel &&
+      timeS === prevTimeS &&
+      litCount === prevLit &&
+      freezeS === prevFreezeS &&
+      ready === prevReady &&
+      energyPct === prevEnergy
+    ) {
+      return;
+    }
+    statsEmitted = true;
+    prevScore = score;
+    prevLives = lives;
+    prevLevel = level;
+    prevTimeS = timeS;
+    prevLit = litCount;
+    prevFreezeS = freezeS;
+    prevReady = ready;
+    prevEnergy = energyPct;
     const extras = [
-      { key: "time", label: "Tiempo", value: `${Math.ceil(timeLeft)} s` },
-      { key: "nodes", label: "Nodos", value: `${lit}/${NODE_COUNT}` },
+      { key: "time", label: "Tiempo", value: `${timeS} s` },
+      { key: "nodes", label: "Nodos", value: `${litCount}/${NODE_COUNT}` },
       { key: "blackout", label: "Apagón", value: blackoutLabel() },
     ];
-    const key = [score, lives, level, ...extras.map((e) => e.value)].join("|");
-    if (key === lastStatsKey) return;
-    lastStatsKey = key;
     callbacks.onStats({ score, lives, level, extras });
   };
 
@@ -205,6 +258,7 @@ export function createChispaGame(
     indexLanes();
     chispa = startChispa();
     nodesLit = new Array<boolean>(NODE_COUNT).fill(false);
+    litCount = 0;
     score = 0;
     lives = LIVES_START;
     level = START_LEVEL;
@@ -232,12 +286,14 @@ export function createChispaGame(
 
   const reachNode = (index: number) => {
     nodesLit[index] = true;
+    litCount++;
     addScore(NODE_POINTS + TIME_BONUS_PER_S * Math.floor(timeLeft));
     addEnergy(ENERGY_PER_NODE);
-    if (nodesLit.every(Boolean)) {
+    if (litCount === NODE_COUNT) {
       addScore(CYCLE_BONUS * level);
       level++;
       nodesLit = new Array<boolean>(NODE_COUNT).fill(false);
+      litCount = 0;
     }
     respawn();
   };
@@ -535,111 +591,17 @@ export function createChispaGame(
     ctx.restore();
   };
 
-  /** Medidas de las teclas dibujadas: en táctil, texto de 20 px y cajas de 44 px de alto. */
-  const keyMetrics = () =>
-    inputMode === "touch" ? { font: 20, height: 44, minW: 44 } : { font: 10, height: 26, minW: 30 };
-
-  const keyWidth = (label: string): number => {
-    const m = keyMetrics();
-    ctx.font = `${m.font}px ${pixelFont}`;
-    return Math.max(m.minW, ctx.measureText(label).width + 18);
-  };
-
-  const drawKey = (label: string, x: number, y: number): number => {
-    const m = keyMetrics();
-    const w = keyWidth(label);
-    ctx.strokeStyle = palette.controls;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(x, y - m.height / 2, w, m.height);
-    ctx.fillStyle = palette.controls;
-    ctx.textAlign = "center";
-    ctx.fillText(label, x + w / 2, y + 1);
-    return w;
-  };
-
-  const drawControl = (labels: string[], action: string, y: number) => {
-    // Teclas alineadas a la derecha del eje central, acción a la izquierda.
-    const gap = 8;
-    const total = labels.reduce((s, l) => s + keyWidth(l), 0) + (labels.length - 1) * gap;
-    let x = W / 2 - 16 - total;
-    for (const l of labels) x += drawKey(l, x, y) + gap;
-
-    ctx.fillStyle = palette.controls;
-    ctx.textAlign = "left";
-    ctx.font = `${keyMetrics().font}px ${pixelFont}`;
-    ctx.fillText(action, W / 2 + 16, y + 1);
-  };
-
-  /** Panel opaco tras los controles: el tráfico quieto no compite con las teclas. */
-  const drawPanel = (x: number, y: number, h: number) => {
-    ctx.fillStyle = palette.panel;
-    ctx.fillRect(x, y, W - 2 * x, h);
-    ctx.strokeStyle = palette.laneLine;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, W - 2 * x - 1, h - 1);
-  };
-
+  /** Pantalla de inicio: capas prerrenderizadas, o vectorial mientras carga la fuente. */
   const drawStartScreen = () => {
-    const touch = inputMode === "touch";
-    ctx.fillStyle = palette.veil;
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.save();
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "center";
-
-    ctx.font = `48px ${pixelFont}`;
-    ctx.fillStyle = palette.title;
-    if (palette.titleGlow > 0) {
-      ctx.shadowColor = palette.title;
-      ctx.shadowBlur = palette.titleGlow;
+    const ctaVisible = Math.floor(performance.now() / 500) % 2 === 0;
+    if (!textLayersReady) {
+      drawStartStatic(ctx, palette, pixelFont, inputMode);
+      if (ctaVisible) drawCta(ctx, palette, pixelFont, inputMode, CTA_Y);
+      return;
     }
-    ctx.fillText("CHISPA", W / 2, touch ? 120 : 160);
-    ctx.shadowBlur = 0;
-
-    ctx.fillStyle = palette.controls;
-    if (touch) {
-      // Textos de ≥ 24 px internos: legibles a 360 px de ancho CSS (SPEC 13).
-      ctx.font = `24px ${pixelFont}`;
-      ctx.fillText("CRUZA LA AUTOPISTA", W / 2, 180);
-      ctx.fillText("Y EL CANAL Y ENCIENDE", W / 2, 216);
-      ctx.fillText("LOS 5 NODOS", W / 2, 252);
-
-      drawPanel(80, 300, 170); // más ancho: las flechas de 20 px ocupan ~60 px cada una
-      drawControl(["◄", "▲", "►", "▼"], "SALTAR", 337);
-      drawControl(["DESLIZA"], "SALTAR", 385);
-      drawControl(["APAGÓN"], "APAGÓN", 433);
-    } else {
-      ctx.font = `10px ${pixelFont}`;
-      ctx.fillText("CRUZA LA AUTOPISTA Y EL CANAL", W / 2, 206);
-      ctx.fillText("Y ENCIENDE LOS 5 NODOS", W / 2, 226);
-
-      drawPanel(170, 298, 184);
-      drawControl(["←", "↑", "→", "↓"], "SALTAR", 330);
-      drawControl(["W", "A", "S", "D"], "SALTAR", 370);
-      drawControl(["ESPACIO"], "APAGÓN", 410);
-      drawControl(["P", "ESC"], "PAUSA", 450);
-    }
-
-    // En táctil la CTA cae sobre la carretera: franja opaca fija para que el tráfico no compita.
-    if (touch) drawPanel(40, 498, 44);
-
+    ctx.drawImage(sprites.startScreen, 0, 0);
     // Llamada a la acción: único elemento con parpadeo.
-    if (Math.floor(performance.now() / 500) % 2 === 0) {
-      ctx.font = `${touch ? 24 : 14}px ${pixelFont}`;
-      ctx.textAlign = "center";
-      ctx.fillStyle = palette.cta;
-      if (palette.ctaGlow > 0) {
-        ctx.shadowColor = palette.cta;
-        ctx.shadowBlur = palette.ctaGlow;
-      }
-      ctx.fillText(
-        touch ? "TOCA LA PANTALLA PARA EMPEZAR" : "PULSA ESPACIO PARA EMPEZAR",
-        W / 2,
-        520,
-      );
-    }
-    ctx.restore();
+    if (ctaVisible) ctx.drawImage(sprites.cta, 0, CTA_Y - sprites.cta.height / 2);
   };
 
   const draw = () => {
@@ -681,6 +643,19 @@ export function createChispaGame(
   };
 
   // ── Arranque ──────────────────────────────────────────────────────────────
+  if (!textLayersReady) {
+    // Cuando carga la fuente se rehacen las cachés con ella y se repinta (también en pausa).
+    document.fonts
+      .load(`48px ${pixelFont}`)
+      .catch(() => [])
+      .then(() => document.fonts.ready)
+      .then(() => {
+        if (destroyed) return;
+        textLayersReady = true;
+        rebuildSprites();
+        draw();
+      });
+  }
   initGame();
   draw();
   emitStats();
@@ -704,8 +679,7 @@ export function createChispaGame(
       // Solo cambia la paleta: no toca fase, carriles, chispa, temporizadores ni el loop.
       palette = PALETTES[isSkinId(skin) ? skin : DEFAULT_SKIN];
       crtLayer = createCrtLayer(W, H, palette);
-      sprites = createChispaSprites(palette, pixelFont, inputMode);
-      syncRoadSprites();
+      rebuildSprites();
       draw(); // repinta aunque el motor esté en pausa
     },
 
@@ -724,6 +698,7 @@ export function createChispaGame(
 
     setInputMode(mode: InputMode) {
       inputMode = mode;
+      rebuildSprites(); // la pantalla de inicio y la CTA dependen del modo
       draw(); // repinta los textos aunque el motor esté en pausa
     },
 

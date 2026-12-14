@@ -25,6 +25,8 @@ export interface ChispaSprites {
   nodeOn: HTMLCanvasElement; // hexágono encendido con glow
   nodeOff: HTMLCanvasElement; // hexágono apagado
   chispa: HTMLCanvasElement; // rombo vivo con halo y núcleo
+  startScreen: HTMLCanvasElement; // 800×600: velo, título, textos, panel y controles (sin CTA)
+  cta: HTMLCanvasElement; // texto de la CTA con su glow, centrado en vertical en la capa
 }
 
 export const SPRITE_GLOW_PAD = 2; // margen = glow × SPRITE_GLOW_PAD por lado, para no recortar el halo
@@ -37,6 +39,9 @@ export const VEHICLE_INSET_X = 4;
 
 /** Margen de un sprite con halo: nunca menor que `min` (trazos que salen del borde). */
 export const glowPad = (glow: number, min = 0): number => Math.max(min, glow * SPRITE_GLOW_PAD);
+
+/** Centro vertical de la llamada a la acción de la pantalla de inicio. */
+export const CTA_Y = 520;
 
 export const vehicleKey = (size: number, dir: number, color: string): string =>
   `${size}|${dir}|${color}`;
@@ -111,6 +116,131 @@ function drawBackground(ctx: CanvasRenderingContext2D, palette: ChispaPalette) {
     ctx.fillRect(0, y, W, 2);
     ctx.fillRect(0, y + CELL - 2, W, 2);
   }
+}
+
+// ── Pantalla de inicio ─────────────────────────────────────────────────────
+// Se usan para prerrenderizar las capas y, mientras carga la fuente, para dibujar
+// la pantalla directamente en el canvas del juego (mismo resultado).
+
+/** Medidas de las teclas dibujadas: en táctil, texto de 20 px y cajas de 44 px de alto. */
+const keyMetrics = (inputMode: InputMode) =>
+  inputMode === "touch" ? { font: 20, height: 44, minW: 44 } : { font: 10, height: 26, minW: 30 };
+
+const ctaFontSize = (inputMode: InputMode): number => (inputMode === "touch" ? 24 : 14);
+
+/** Velo, título, textos, panel y controles de la pantalla de inicio (todo salvo la CTA). */
+export function drawStartStatic(
+  ctx: CanvasRenderingContext2D,
+  palette: ChispaPalette,
+  pixelFont: string,
+  inputMode: InputMode,
+) {
+  const touch = inputMode === "touch";
+  const m = keyMetrics(inputMode);
+
+  const keyWidth = (label: string): number => {
+    ctx.font = `${m.font}px ${pixelFont}`;
+    return Math.max(m.minW, ctx.measureText(label).width + 18);
+  };
+
+  const drawKey = (label: string, x: number, y: number): number => {
+    const w = keyWidth(label);
+    ctx.strokeStyle = palette.controls;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y - m.height / 2, w, m.height);
+    ctx.fillStyle = palette.controls;
+    ctx.textAlign = "center";
+    ctx.fillText(label, x + w / 2, y + 1);
+    return w;
+  };
+
+  const drawControl = (labels: string[], action: string, y: number) => {
+    // Teclas alineadas a la derecha del eje central, acción a la izquierda.
+    const gap = 8;
+    const total = labels.reduce((sum, l) => sum + keyWidth(l), 0) + (labels.length - 1) * gap;
+    let x = W / 2 - 16 - total;
+    for (const l of labels) x += drawKey(l, x, y) + gap;
+
+    ctx.fillStyle = palette.controls;
+    ctx.textAlign = "left";
+    ctx.font = `${m.font}px ${pixelFont}`;
+    ctx.fillText(action, W / 2 + 16, y + 1);
+  };
+
+  /** Panel opaco tras los controles: el tráfico quieto no compite con las teclas. */
+  const drawPanel = (x: number, y: number, h: number) => {
+    ctx.fillStyle = palette.panel;
+    ctx.fillRect(x, y, W - 2 * x, h);
+    ctx.strokeStyle = palette.laneLine;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, W - 2 * x - 1, h - 1);
+  };
+
+  ctx.fillStyle = palette.veil;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+
+  ctx.font = `48px ${pixelFont}`;
+  ctx.fillStyle = palette.title;
+  if (palette.titleGlow > 0) {
+    ctx.shadowColor = palette.title;
+    ctx.shadowBlur = palette.titleGlow;
+  }
+  ctx.fillText("CHISPA", W / 2, touch ? 120 : 160);
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = palette.controls;
+  if (touch) {
+    // Textos de ≥ 24 px internos: legibles a 360 px de ancho CSS (SPEC 13).
+    ctx.font = `24px ${pixelFont}`;
+    ctx.fillText("CRUZA LA AUTOPISTA", W / 2, 180);
+    ctx.fillText("Y EL CANAL Y ENCIENDE", W / 2, 216);
+    ctx.fillText("LOS 5 NODOS", W / 2, 252);
+
+    drawPanel(80, 300, 170); // más ancho: las flechas de 20 px ocupan ~60 px cada una
+    drawControl(["◄", "▲", "►", "▼"], "SALTAR", 337);
+    drawControl(["DESLIZA"], "SALTAR", 385);
+    drawControl(["APAGÓN"], "APAGÓN", 433);
+  } else {
+    ctx.font = `10px ${pixelFont}`;
+    ctx.fillText("CRUZA LA AUTOPISTA Y EL CANAL", W / 2, 206);
+    ctx.fillText("Y ENCIENDE LOS 5 NODOS", W / 2, 226);
+
+    drawPanel(170, 298, 184);
+    drawControl(["←", "↑", "→", "↓"], "SALTAR", 330);
+    drawControl(["W", "A", "S", "D"], "SALTAR", 370);
+    drawControl(["ESPACIO"], "APAGÓN", 410);
+    drawControl(["P", "ESC"], "PAUSA", 450);
+  }
+
+  // En táctil la CTA cae sobre la carretera: franja opaca fija para que el tráfico no compita.
+  if (touch) drawPanel(40, 498, 44);
+  ctx.restore();
+}
+
+/** Texto de la llamada a la acción con su glow, centrado en (W / 2, y). */
+export function drawCta(
+  ctx: CanvasRenderingContext2D,
+  palette: ChispaPalette,
+  pixelFont: string,
+  inputMode: InputMode,
+  y: number,
+) {
+  const touch = inputMode === "touch";
+  ctx.save();
+  ctx.textBaseline = "middle";
+  ctx.font = `${ctaFontSize(inputMode)}px ${pixelFont}`;
+  ctx.textAlign = "center";
+  ctx.fillStyle = palette.cta;
+  if (palette.ctaGlow > 0) {
+    ctx.shadowColor = palette.cta;
+    ctx.shadowBlur = palette.ctaGlow;
+  }
+  ctx.fillText(touch ? "TOCA LA PANTALLA PARA EMPEZAR" : "PULSA ESPACIO PARA EMPEZAR", W / 2, y);
+  ctx.restore();
 }
 
 /** Vehículo con su halo; la caja empieza en (pad, pad). */
@@ -198,9 +328,7 @@ function createChispa(palette: ChispaPalette) {
 
 export function createChispaSprites(
   palette: ChispaPalette,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- se usan al prerrenderizar los textos de inicio
   pixelFont: string,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- la pantalla de inicio depende del modo
   inputMode: InputMode,
 ): ChispaSprites {
   const background = createLayer(W, H);
@@ -214,11 +342,22 @@ export function createChispaSprites(
     if (!vehicles.has(key)) vehicles.set(key, createVehicle(palette, cfg.size, cfg.dir, color));
   });
 
+  const startScreen = createLayer(W, H);
+  drawStartStatic(startScreen.ctx, palette, pixelFont, inputMode);
+
+  // Alto par: la capa se coloca centrada en CTA_Y en una posición entera.
+  const ctaFont = ctaFontSize(inputMode);
+  const ctaHalf = Math.ceil(ctaFont / 2) + glowPad(palette.ctaGlow, 4);
+  const cta = createLayer(W, ctaHalf * 2);
+  drawCta(cta.ctx, palette, pixelFont, inputMode, ctaHalf);
+
   return {
     background: background.canvas,
     vehicles,
     nodeOn: createNode(palette, true),
     nodeOff: createNode(palette, false),
     chispa: createChispa(palette),
+    startScreen: startScreen.canvas,
+    cta: cta.canvas,
   };
 }
