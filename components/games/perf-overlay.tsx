@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { FrameSample } from "@/lib/games/frame-meter";
 
-const ms = (n: number) => n.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+// Un solo formateador: toLocaleString con opciones crea uno nuevo en cada llamada.
+const MS = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
+const ms = (n: number) => MS.format(n);
 
 /** Línea de rendimiento del motor (SPEC 17). Solo se monta con `?perf=1`. */
 export function PerfOverlay({ read }: { read: () => FrameSample | null }) {

@@ -228,18 +228,24 @@ export function createChispaSprites(
 
 ### Resultados
 
-Se rellena al implementar (paso 1 «antes», paso 8 «después»).
+Se rellena al implementar (paso 1 «antes», paso 8 «después»). FPS y p95 son la media de las lecturas del overlay durante la grabación; _Paint_ es el tiempo total de pintado, rasterizado y composición en los 20 s de la traza (≈ 1 200 frames).
+
+**Cómo se midió.** La grabación se automatizó con `puppeteer-core` sobre Chrome estable con ventana (no _headless_), perfil temporal sin extensiones, 1440×900 y 60 Hz, contra `npm run build && npm run start`, con `Emulation.setCPUThrottlingRate` a 4x (lo mismo que _CPU: 4x slowdown_ de DevTools), traza de DevTools (`devtools.timeline`) y perfil de CPU con _source maps_ para el _Bottom-Up_. Para llegar a cada escenario en ~2 s se compiló con parches **temporales, nunca commiteados**, que solo fuerzan el estado: SERPENTINA arranca con longitud 44 y quieta, ROCAS en oleada 2 con el triple disparo recargado e invulnerable y disparando, BLOQUE BUSTER con la paleta siguiendo a la pelota, CAÍDA con 10 filas llenas, CHISPA sin muertes y con el APAGÓN recargado en C. Máquina: Mac con Apple Silicon.
+
+**Lectura del «antes».** Todos los escenarios ya cumplen el objetivo (≥ 58 FPS, p95 ≤ 6 ms): con un Apple Silicon a 4x el trabajo de `update`+`draw` no pasa de 0,5 ms. Lo que sí confirma la traza es el repintado del CSS común: `.av-bg` y el documento se pintan **en cada frame** en los 8 escenarios (~1 200 _Paint_ en 20 s), y en ROCAS el HUD se repinta ~13 veces por segundo por el extra del triple disparo. El coste de `shadowBlur` y `ctx.filter` no aparece en el _scripting_: se paga al rasterizar en la GPU, dentro de _Paint_. La columna `>16,7` del overlay no sirve como indicador a 60 Hz: los intervalos rondan 16,67 ms y la mitad supera el umbral por décimas.
+
+**Coste del overlay** (CHISPA B, mismo escenario con y sin `?perf=1`): +45 ms de _scripting_ en 20 s (≈ 0,04 ms por frame). Tras la medición se cambió `toLocaleString` por un `Intl.NumberFormat` reutilizado, que era lo más caro del overlay.
 
 | Escenario                  | FPS antes | p95 antes (ms) | Paint antes (ms) | FPS después | p95 después (ms) | Paint después (ms) | Arreglo aplicado |
 | -------------------------- | --------- | -------------- | ---------------- | ----------- | ---------------- | ------------------ | ---------------- |
-| CHISPA A — inicio          |           |                |                  |             |                  |                    |                  |
-| CHISPA B — tráfico         |           |                |                  |             |                  |                    |                  |
-| CHISPA C — APAGÓN          |           |                |                  |             |                  |                    |                  |
-| SERPENTINA — longitud ≥ 40 |           |                |                  |             |                  |                    |                  |
-| BLOQUE BUSTER — nivel 1    |           |                |                  |             |                  |                    |                  |
-| ROCAS — triple disparo     |           |                |                  |             |                  |                    |                  |
-| CAÍDA — mitad de tablero   |           |                |                  |             |                  |                    |                  |
-| Nav sobre el canvas        |           |                |                  |             |                  |                    |                  |
+| CHISPA A — inicio          | 59,9      | 0,46           | 1 251            |             |                  |                    |                  |
+| CHISPA B — tráfico         | 59,9      | 0,24           | 998              |             |                  |                    |                  |
+| CHISPA C — APAGÓN          | 59,9      | 0,25           | 1 057            |             |                  |                    |                  |
+| SERPENTINA — longitud ≥ 40 | 59,8      | 0,22           | 1 156            |             |                  |                    |                  |
+| BLOQUE BUSTER — nivel 1    | 59,8      | 0,41           | 1 333            |             |                  |                    |                  |
+| ROCAS — triple disparo     | 59,9      | 0,31           | 1 139            |             |                  |                    |                  |
+| CAÍDA — mitad de tablero   | 59,8      | 0,31           | 1 042            |             |                  |                    |                  |
+| Nav sobre el canvas        | 59,9      | 0,21           | 986              |             |                  |                    |                  |
 
 ---
 
