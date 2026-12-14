@@ -4,6 +4,7 @@
 // devuelve una instancia controlable. El reproductor (components/game-player.tsx)
 // solo conoce este contrato, nunca un juego concreto.
 
+import type { FrameSample } from "./frame-meter";
 import type { SkinId } from "./skins";
 
 export interface EngineStatExtra {
@@ -57,11 +58,15 @@ export interface EngineInstance {
   input?: (action: InputAction, pressed: boolean) => void;
   /** Cambia los textos de inicio en caliente y repinta. Obligatorio si declara touchControls. */
   setInputMode?: (mode: InputMode) => void;
+  /** Resumen del medidor de frames (SPEC 17). null si el motor se creó sin `perf`. */
+  getPerf?: () => FrameSample | null;
 }
 
 export interface EngineOptions {
   skin: SkinId;
   inputMode: InputMode;
+  /** true = el motor crea un FrameMeter (`?perf=1`); ausente/false = coste cero. */
+  perf?: boolean;
 }
 
 export interface EngineDefinition {

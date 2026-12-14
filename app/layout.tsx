@@ -34,7 +34,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${pressStart.variable} ${jetbrainsMono.variable} ${courierPrime.variable}`}
     >
       <body>
-        <div className="av-bg" aria-hidden />
+        <div className="av-bg" aria-hidden>
+          <div className="av-bg-floor">
+            <div className="av-bg-lines" />
+          </div>
+        </div>
         <div className="av-noise" aria-hidden />
         <SessionProvider>
           <Nav />

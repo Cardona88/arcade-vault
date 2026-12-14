@@ -6,6 +6,7 @@
 // reproductor React mediante callbacks. No dibuja overlay de GAME OVER ni de
 // pausa: de eso se encarga el reproductor.
 
+import { createFrameMeter } from "../frame-meter";
 import type {
   EngineCallbacks,
   EngineInstance,
@@ -146,6 +147,8 @@ export function createTetrisGame(
   // ── Estado de la instancia ────────────────────────────────────────────────
   // Modo de entrada: solo cambia los textos de la pantalla de inicio.
   let inputMode: InputMode = options.inputMode;
+  // Medidor de frames (SPEC 17): solo existe con `?perf=1`.
+  const meter = options.perf ? createFrameMeter() : null;
   let phase: TetrisPhase = "ready";
   let board: Board = createBoard();
   let current: Piece = randomPiece();
@@ -596,14 +599,17 @@ export function createTetrisGame(
   // ── Loop ──────────────────────────────────────────────────────────────────
   const loop = (ts: number) => {
     if (destroyed) return;
+    meter?.frame(ts);
     if (paused) {
       // Al reanudar el primer frame usa dt = 0.
       lastTime = null;
     } else {
       const dt = lastTime === null ? 0 : Math.min((ts - lastTime) / 1000, MAX_DT);
       lastTime = ts;
+      meter?.begin();
       update(dt);
       draw();
+      meter?.end();
       emitStats();
     }
     rafId = requestAnimationFrame(loop);
@@ -619,6 +625,7 @@ export function createTetrisGame(
     setPaused(nextPaused: boolean) {
       if (paused === nextPaused) return;
       paused = nextPaused;
+      meter?.reset();
       lastTime = null;
     },
 
@@ -656,7 +663,12 @@ export function createTetrisGame(
       draw(); // repinta aunque el motor esté en pausa
     },
 
+    getPerf() {
+      return meter ? meter.snapshot() : null;
+    },
+
     reset() {
+      meter?.reset();
       tap = null;
       initGame("ready");
       lastTime = null;
