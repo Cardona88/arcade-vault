@@ -1,6 +1,7 @@
 // Constantes del motor de CHISPA. Juego desde cero: valores iniciales y
 // ajustables en la revisión visual (ver specs/14-juego-chispa-nucleo.md).
 
+import type { SkinId } from "../skins";
 import type { LaneKind } from "./entities";
 
 // ── Canvas y cuadrícula ─────────────────────────────────────────────────────
@@ -87,29 +88,146 @@ export const LANE_LAYOUT: readonly LaneConfig[] = [
 /** Desfase inicial de cada carril para que las filas no queden alineadas. */
 export const laneStartPhase = (row: number): number => row * 3 * CELL;
 
-// ── Colores del canvas (paleta neón del vault) ──────────────────────────────
-export const COLORS = {
-  background: "#000000",
-  river: "rgba(0, 245, 255, 0.10)",
-  wave: "#00f5ff",
-  waveAlpha: 0.18,
-  road: "#0f0f18",
-  laneLine: "#4a4f70",
-  safe: "rgba(0, 255, 136, 0.12)",
-  safeBorder: "#00ff88",
-  platform: "#00ff88",
-  platformFill: "rgba(0, 255, 136, 0.18)",
-  vehicleA: "#ff006e",
-  vehicleB: "#e6e9ff",
-  chispa: "#f5ff00",
-  chispaHalo: "#00f5ff",
-  chispaDead: "#ff006e",
-  nodeOff: "#4a4f70",
-  nodeOn: "#00ff88",
-  title: "#00f5ff",
-  cta: "#f5ff00",
-  controls: "#8a8fb5",
-  veil: "rgba(0, 0, 0, 0.6)",
-  panel: "rgba(0, 0, 0, 0.88)", // fondo de los controles en la pantalla de inicio
-  blackoutVeil: "rgba(0, 245, 255, 0.08)",
-} as const;
+// ── Paletas (skins) ─────────────────────────────────────────────────────────
+export interface ChispaPalette {
+  background: string; // fondo del canvas; también cabina de vehículos y núcleo de la chispa muerta
+  river: string; // relleno del canal (puede ser rgba)
+  wave: string; // líneas de ola
+  waveAlpha: number;
+  road: string; // relleno de la carretera
+  laneLine: string; // discontinua entre carriles y borde del panel de controles
+  safe: string; // relleno de mediana y salida
+  safeBorder: string; // filetes de las zonas seguras
+  platform: string; // contorno y juntas de las placas
+  platformFill: string; // relleno de las placas
+  vehicleA: string; // vehículos de carriles pares
+  vehicleB: string; // vehículos de carriles impares
+  headlight: string; // faros
+  chispa: string; // rombo de la chispa
+  chispaCore: string; // núcleo
+  chispaHalo: string; // color del halo (shadowColor)
+  chispaDead: string; // chispa muerta, onda y aspa
+  nodeOff: string; // nodo por encender
+  nodeOn: string; // nodo encendido
+  title: string; // título CHISPA
+  cta: string; // llamada a la acción
+  controls: string; // subtítulo, teclas y acciones
+  veil: string; // velo de la pantalla de inicio
+  panel: string; // fondo de los controles de inicio
+  blackoutVeil: string; // velo del APAGÓN
+  glow: number; // shadowBlur de los vehículos; 0 = sin glow
+  chispaGlow: number; // shadowBlur de la chispa
+  nodeGlow: number; // shadowBlur de los nodos encendidos
+  titleGlow: number;
+  ctaGlow: number;
+  scanlines: boolean;
+  vignette: boolean;
+}
+
+export const PALETTES: Record<SkinId, ChispaPalette> = {
+  // Colores planos y saturados, sin glow.
+  clasico: {
+    background: "#000000",
+    river: "#0a1a66",
+    wave: "#4a6cff",
+    waveAlpha: 0.5,
+    road: "#1c1c1c",
+    laneLine: "#8a8a8a",
+    safe: "#0c4a16",
+    safeBorder: "#33ff66",
+    platform: "#d9a05b",
+    platformFill: "#6b3f12",
+    vehicleA: "#ff4040",
+    vehicleB: "#4aa3ff",
+    headlight: "#ffd800",
+    chispa: "#ffee33",
+    chispaCore: "#000000",
+    chispaHalo: "#ffee33",
+    chispaDead: "#ff4040",
+    nodeOff: "#8a8a8a",
+    nodeOn: "#33ff66",
+    title: "#ffffff",
+    cta: "#ffffff",
+    controls: "#c8c8c8",
+    veil: "rgba(0, 0, 0, 0.6)",
+    panel: "rgba(0, 0, 0, 0.88)",
+    blackoutVeil: "rgba(255, 255, 255, 0.08)",
+    glow: 0,
+    chispaGlow: 0,
+    nodeGlow: 0,
+    titleGlow: 0,
+    ctaGlow: 0,
+    scanlines: false,
+    vignette: false,
+  },
+  // Paleta neón del vault (la original), con nodeOff subido a --ink-dim (≥ 3:1).
+  neon: {
+    background: "#000000",
+    river: "rgba(0, 245, 255, 0.10)",
+    wave: "#00f5ff",
+    waveAlpha: 0.18,
+    road: "#0f0f18",
+    laneLine: "#4a4f70",
+    safe: "rgba(0, 255, 136, 0.12)",
+    safeBorder: "#00ff88",
+    platform: "#00ff88",
+    platformFill: "rgba(0, 255, 136, 0.18)",
+    vehicleA: "#ff006e",
+    vehicleB: "#e6e9ff",
+    headlight: "#f5ff00",
+    chispa: "#f5ff00",
+    chispaCore: "#00f5ff",
+    chispaHalo: "#00f5ff",
+    chispaDead: "#ff006e",
+    nodeOff: "#8a8fb5",
+    nodeOn: "#00ff88",
+    title: "#00f5ff",
+    cta: "#f5ff00",
+    controls: "#8a8fb5",
+    veil: "rgba(0, 0, 0, 0.6)",
+    panel: "rgba(0, 0, 0, 0.88)",
+    blackoutVeil: "rgba(0, 245, 255, 0.08)",
+    glow: 8,
+    chispaGlow: 18,
+    nodeGlow: 16,
+    titleGlow: 18,
+    ctaGlow: 12,
+    scanlines: false,
+    vignette: false,
+  },
+  // Fósforo verde, sin glow, con scanlines y viñeta.
+  retro: {
+    background: "#030803",
+    river: "rgba(70, 214, 90, 0.14)",
+    wave: "#46d65a",
+    waveAlpha: 0.3,
+    road: "#0a160a",
+    laneLine: "#2e9a40",
+    safe: "rgba(70, 214, 90, 0.18)",
+    safeBorder: "#46d65a",
+    platform: "#b6ffb0",
+    platformFill: "rgba(70, 214, 90, 0.30)",
+    vehicleA: "#46d65a",
+    vehicleB: "#46d65a",
+    headlight: "#b6ffb0",
+    chispa: "#b6ffb0",
+    chispaCore: "#030803",
+    chispaHalo: "#b6ffb0",
+    chispaDead: "#46d65a",
+    nodeOff: "#46d65a",
+    nodeOn: "#b6ffb0",
+    title: "#b6ffb0",
+    cta: "#b6ffb0",
+    controls: "#46d65a",
+    veil: "rgba(3, 8, 3, 0.6)",
+    panel: "rgba(3, 8, 3, 0.88)",
+    blackoutVeil: "rgba(182, 255, 176, 0.08)",
+    glow: 0,
+    chispaGlow: 0,
+    nodeGlow: 0,
+    titleGlow: 0,
+    ctaGlow: 0,
+    scanlines: true,
+    vignette: true,
+  },
+};
