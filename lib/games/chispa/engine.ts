@@ -31,6 +31,8 @@ import {
   START_COL,
   START_LEVEL,
   START_ROW,
+  SWIPE_MIN_PX,
+  TAP_MAX_PX,
   TIME_BONUS_PER_S,
   VEHICLE_INSET_Y,
   W,
@@ -289,7 +291,51 @@ export function createChispaGame(
     if (dir) jump(dir);
   };
 
+  // Gestos sobre el canvas (dedo o lápiz; el ratón no cambia): tocar en la
+  // pantalla de inicio empieza y deslizar salta una celda en la dirección
+  // dominante. Un gesto hace como mucho un salto: para otro hay que levantar el dedo.
+  let gesture: { id: number; x: number; y: number; moved: boolean; used: boolean } | null = null;
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === "mouse" || gesture) return;
+    gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, used: false };
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Puntero ya liberado: el gesto sigue sin captura.
+    }
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (!gesture || gesture.id !== e.pointerId || gesture.used) return;
+    const dx = e.clientX - gesture.x;
+    const dy = e.clientY - gesture.y;
+    const dist = Math.max(Math.abs(dx), Math.abs(dy));
+    if (dist > TAP_MAX_PX) gesture.moved = true;
+    if (paused || phase !== "playing" || deathTimer > 0) return;
+    if (dist < SWIPE_MIN_PX) return;
+    gesture.used = true;
+    // Eje dominante; en empate, el vertical (avanzar).
+    jump(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (!gesture || gesture.id !== e.pointerId) return;
+    const tapped = !gesture.moved;
+    gesture = null;
+    // Tocar en partida no hace nada (evita saltos o APAGONES accidentales).
+    if (tapped && !paused && phase === "ready") startGame();
+  };
+
+  const onPointerCancel = (e: PointerEvent) => {
+    if (gesture?.id === e.pointerId) gesture = null;
+  };
+
   window.addEventListener("keydown", onKeyDown);
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerCancel);
 
   // ── Update ────────────────────────────────────────────────────────────────
   /** Avanza los carriles salvo durante el APAGÓN. Devuelve true si el mundo se movió. */
@@ -667,6 +713,7 @@ export function createChispaGame(
     setPaused(next: boolean) {
       if (paused === next) return;
       paused = next;
+      if (next) gesture = null; // al pausar se descarta el gesto en curso
       lastTime = null;
     },
 
@@ -701,6 +748,7 @@ export function createChispaGame(
     },
 
     reset() {
+      gesture = null;
       initGame();
       lastTime = null;
       draw();
@@ -712,6 +760,11 @@ export function createChispaGame(
       if (rafId !== null) cancelAnimationFrame(rafId);
       rafId = null;
       window.removeEventListener("keydown", onKeyDown);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerup", onPointerUp);
+      canvas.removeEventListener("pointercancel", onPointerCancel);
+      gesture = null;
       crtLayer = null; // libera la capa de la skin
     },
   };
