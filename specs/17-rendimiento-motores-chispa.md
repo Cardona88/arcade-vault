@@ -1,6 +1,6 @@
 # SPEC 17 — Rendimiento de los motores: medidor, arreglos comunes y CHISPA
 
-> **Estado:** Borrador.
+> **Estado:** Aprobado.
 > **Depende de:** SPEC 10, SPEC 13, SPEC 14, SPEC 15, SPEC 16
 > **Fecha:** 2026-12-12
 > **Objetivo:** Medir el coste por frame de los 5 juegos con motor con un medidor propio (`?perf=1`) y Chrome DevTools, y dejarlos todos a 60 FPS con la CPU a 4x quitando los puntos calientes ya identificados: el CSS que repinta encima del canvas, el dibujo de CHISPA y tres casos concretos en SERPENTINA, BLOQUE BUSTER y ROCAS.
