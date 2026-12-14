@@ -1,6 +1,6 @@
 # SPEC 16 — Controles táctiles para CHISPA
 
-> **Estado:** Borrador.
+> **Estado:** Aprobado.
 > **Depende de:** SPEC 13, SPEC 14 (SPEC 15 solo toca otra línea de `registry.ts`)
 > **Fecha:** 2026-12-10
 > **Objetivo:** Que CHISPA se pueda jugar de principio a fin en un móvil con pantalla táctil, en vertical y en horizontal, con el contrato de entrada de la SPEC 13: mando virtual (cruceta de 4 direcciones y botón APAGÓN), deslizar sobre el canvas para saltar, tocar para empezar y textos de inicio propios del modo táctil.
