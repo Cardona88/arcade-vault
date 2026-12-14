@@ -41,7 +41,13 @@ import { colOf, hitsVehicle, objectCount, objectX, platformUnder, snapToCell } f
 import type { Chispa, DeathCause, Lane } from "./entities";
 import { createCrtLayer } from "../crt-layer";
 import { DEFAULT_SKIN, isSkinId, type SkinId } from "../skins";
-import type { EngineCallbacks, EngineInstance, EngineOptions } from "../types";
+import type {
+  EngineCallbacks,
+  EngineInstance,
+  EngineOptions,
+  InputAction,
+  InputMode,
+} from "../types";
 
 export type ChispaPhase = "ready" | "playing" | "gameover";
 
@@ -94,6 +100,8 @@ export function createChispaGame(
   let palette = PALETTES[isSkinId(options.skin) ? options.skin : DEFAULT_SKIN];
   // Capa CRT (scanlines y viñeta) prerrenderizada; null si la skin no la usa.
   let crtLayer = createCrtLayer(W, H, palette);
+  // Modo de entrada: solo cambia los textos de la pantalla de inicio.
+  let inputMode: InputMode = options.inputMode;
 
   // ── Estado de la instancia ────────────────────────────────────────────────
   let phase: ChispaPhase = "ready";
@@ -672,6 +680,24 @@ export function createChispaGame(
       palette = PALETTES[isSkinId(skin) ? skin : DEFAULT_SKIN];
       crtLayer = createCrtLayer(W, H, palette);
       draw(); // repinta aunque el motor esté en pausa
+    },
+
+    input(action: InputAction, pressed: boolean) {
+      // Mismas reglas que el teclado: en pausa o en gameover no hace nada.
+      if (!pressed || paused || phase === "gameover") return;
+      // Un solo toque hace una sola acción: el primary que empieza no lanza el APAGÓN.
+      if (phase === "ready") {
+        if (action === "primary") startGame();
+        return;
+      }
+      if (deathTimer > 0) return;
+      if (action === "primary") triggerBlackout();
+      else if (action !== "secondary") jump(action);
+    },
+
+    setInputMode(mode: InputMode) {
+      inputMode = mode;
+      draw(); // repinta los textos aunque el motor esté en pausa
     },
 
     reset() {
