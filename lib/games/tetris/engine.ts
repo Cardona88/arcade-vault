@@ -14,16 +14,15 @@ import type {
   InputAction,
   InputMode,
 } from "../types";
+import { createCrtLayer } from "../crt-layer";
+import { DEFAULT_SKIN, isSkinId, type SkinId } from "../skins";
 import {
   BASE_DROP_INTERVAL,
   BLOCK,
-  BLOCK_HIGHLIGHT,
   BLOCK_HIGHLIGHT_H,
   BOARD_X,
-  COLORS,
   COLS,
   GHOST_ALPHA,
-  GLOW_BLUR,
   GRID_LINE_WIDTH,
   DROP_INTERVAL_STEP,
   H,
@@ -36,12 +35,14 @@ import {
   NEXT_GRID,
   PANEL_W,
   PANEL_X,
-  PIECE_COLORS,
+  PALETTES,
+  PIECE_COUNT,
   ROWS,
   SOFT_DROP_POINTS,
   START_LEVEL,
   W,
   TAP_MAX_PX,
+  type TetrisPalette,
 } from "./constants";
 import {
   type Board,
@@ -68,6 +69,56 @@ function isFormTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && IGNORED_TARGETS.has(target.tagName);
 }
 
+// Geometría de los patrones de `retro` dentro del bloque de BLOCK − 2 px.
+const STRIPE_START = 2;
+const STRIPE_PERIOD = 4;
+const STRIPE_H = 2;
+const DOT_START = 4;
+const DOT_PERIOD = 6;
+const DOT_SIZE = 2;
+const OUTLINE_W = 4;
+
+/**
+ * Prerrenderiza un tile de BLOCK×BLOCK por tipo de pieza cuando la skin usa
+ * patrones. Devuelve null si todas las piezas son lisas (se pintan con fillRect).
+ */
+function createBlockTiles(palette: TetrisPalette): (HTMLCanvasElement | null)[] | null {
+  if (palette.patterns.every((p) => p === "solid")) return null;
+  const inner = BLOCK - 2;
+  const tiles: (HTMLCanvasElement | null)[] = [null];
+  for (let type = 1; type <= PIECE_COUNT; type++) {
+    const tile = document.createElement("canvas");
+    tile.width = BLOCK;
+    tile.height = BLOCK;
+    const tctx = tile.getContext("2d");
+    if (!tctx) return null;
+    tctx.fillStyle = palette.pieces[type];
+    tctx.fillRect(1, 1, inner, inner);
+    tctx.fillStyle = palette.background;
+    switch (palette.patterns[type]) {
+      case "stripes":
+        for (let y = STRIPE_START; y + STRIPE_H <= inner - STRIPE_START; y += STRIPE_PERIOD) {
+          tctx.fillRect(1, 1 + y, inner, STRIPE_H);
+        }
+        break;
+      case "dots":
+        for (let y = DOT_START; y + DOT_SIZE <= inner - DOT_START; y += DOT_PERIOD) {
+          for (let x = DOT_START; x + DOT_SIZE <= inner - DOT_START; x += DOT_PERIOD) {
+            tctx.fillRect(1 + x, 1 + y, DOT_SIZE, DOT_SIZE);
+          }
+        }
+        break;
+      case "outline":
+        tctx.fillRect(1 + OUTLINE_W, 1 + OUTLINE_W, inner - 2 * OUTLINE_W, inner - 2 * OUTLINE_W);
+        break;
+      default:
+        break;
+    }
+    tiles.push(tile);
+  }
+  return tiles;
+}
+
 const dropIntervalFor = (level: number): number =>
   Math.max(MIN_DROP_INTERVAL, BASE_DROP_INTERVAL - (level - 1) * DROP_INTERVAL_STEP);
 
@@ -85,6 +136,12 @@ export function createTetrisGame(
   // Fuente pixel del vault (Press Start 2P vía next/font).
   const pixelFont =
     getComputedStyle(canvas).getPropertyValue("--pixel").trim() || FALLBACK_PIXEL_FONT;
+
+  // Skin activa: solo cambia el dibujo, nunca la partida.
+  let palette = PALETTES[isSkinId(options.skin) ? options.skin : DEFAULT_SKIN];
+  // Capa CRT y tiles de bloque prerrenderizados; null si la skin no los usa.
+  let crtLayer = createCrtLayer(W, H, palette);
+  let blockTiles = createBlockTiles(palette);
 
   // ── Estado de la instancia ────────────────────────────────────────────────
   // Modo de entrada: solo cambia los textos de la pantalla de inicio.
@@ -297,14 +354,22 @@ export function createTetrisGame(
   };
 
   // ── Draw ──────────────────────────────────────────────────────────────────
-  // Bloque de game.js: relleno BLOCK - 2, borde de 1 px y franja de brillo.
+  // Bloque de game.js: relleno BLOCK - 2, borde de 1 px y franja de brillo
+  // opcional. Con patrones (`retro`), un drawImage del tile prerrenderizado.
   const drawBlock = (px: number, py: number, cell: Cell, alpha = 1) => {
     if (!cell) return;
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = PIECE_COLORS[cell];
-    ctx.fillRect(px + 1, py + 1, BLOCK - 2, BLOCK - 2);
-    ctx.fillStyle = BLOCK_HIGHLIGHT;
-    ctx.fillRect(px + 1, py + 1, BLOCK - 2, BLOCK_HIGHLIGHT_H);
+    const tile = blockTiles?.[cell];
+    if (tile) {
+      ctx.drawImage(tile, px, py);
+    } else {
+      ctx.fillStyle = palette.pieces[cell];
+      ctx.fillRect(px + 1, py + 1, BLOCK - 2, BLOCK - 2);
+      if (palette.highlight !== "") {
+        ctx.fillStyle = palette.highlight;
+        ctx.fillRect(px + 1, py + 1, BLOCK - 2, BLOCK_HIGHLIGHT_H);
+      }
+    }
     ctx.globalAlpha = 1;
   };
 
@@ -317,7 +382,7 @@ export function createTetrisGame(
   };
 
   const drawGrid = () => {
-    ctx.strokeStyle = COLORS.grid;
+    ctx.strokeStyle = palette.grid;
     ctx.lineWidth = GRID_LINE_WIDTH;
     ctx.beginPath();
     for (let c = 1; c < COLS; c++) {
@@ -331,6 +396,7 @@ export function createTetrisGame(
     ctx.stroke();
 
     // Borde del pozo.
+    ctx.strokeStyle = palette.border;
     ctx.lineWidth = 1;
     ctx.strokeRect(BOARD_X - 0.5, -1, COLS * BLOCK + 1, ROWS * BLOCK + 2);
   };
@@ -352,21 +418,21 @@ export function createTetrisGame(
   // ── Panel lateral ─────────────────────────────────────────────────────────
   const drawLabel = (text: string, x: number, y: number) => {
     ctx.font = `10px ${pixelFont}`;
-    ctx.fillStyle = COLORS.title;
+    ctx.fillStyle = palette.title;
     ctx.textAlign = "left";
     ctx.fillText(text, x, y);
   };
 
   const drawValue = (text: string, x: number, y: number, size: number) => {
     ctx.font = `${size}px ${pixelFont}`;
-    ctx.fillStyle = COLORS.text;
+    ctx.fillStyle = palette.text;
     ctx.textAlign = "left";
     ctx.fillText(text, x, y);
   };
 
   const drawNext = (x: number, y: number) => {
     const size = NEXT_GRID * BLOCK;
-    ctx.strokeStyle = COLORS.grid;
+    ctx.strokeStyle = palette.grid;
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, size, size);
     // Vista de game.js: celdas de 30 px centradas en un área de 4×4 celdas.
@@ -413,9 +479,9 @@ export function createTetrisGame(
     (inputMode === "touch" ? PANEL_CONTROLS_TOUCH : PANEL_CONTROLS).forEach(
       ([keysLabel, action], i) => {
         const y = 400 + i * 24;
-        ctx.fillStyle = COLORS.text;
+        ctx.fillStyle = palette.text;
         ctx.fillText(keysLabel, x, y);
-        ctx.fillStyle = COLORS.dim;
+        ctx.fillStyle = palette.dim;
         ctx.fillText(action, x + 110, y);
       },
     );
@@ -430,10 +496,10 @@ export function createTetrisGame(
 
   const drawKey = (label: string, x: number, y: number): number => {
     const w = keyWidth(label);
-    ctx.strokeStyle = COLORS.title;
+    ctx.strokeStyle = palette.title;
     ctx.lineWidth = 1.5;
     ctx.strokeRect(x, y - 13, w, 26);
-    ctx.fillStyle = COLORS.title;
+    ctx.fillStyle = palette.title;
     ctx.textAlign = "center";
     ctx.fillText(label, x + w / 2, y + 1);
     return w;
@@ -446,7 +512,7 @@ export function createTetrisGame(
     let x = W / 2 - 16 - total;
     for (const l of labels) x += drawKey(l, x, y) + gap;
 
-    ctx.fillStyle = COLORS.text;
+    ctx.fillStyle = palette.text;
     ctx.textAlign = "left";
     ctx.font = `10px ${pixelFont}`;
     ctx.fillText(action, W / 2 + 16, y + 1);
@@ -454,7 +520,7 @@ export function createTetrisGame(
 
   const drawStartScreen = () => {
     // Velo sobre el pozo vacío de fondo.
-    ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+    ctx.fillStyle = palette.veil;
     ctx.fillRect(0, 0, W, H);
 
     ctx.save();
@@ -463,14 +529,16 @@ export function createTetrisGame(
 
     // Título
     ctx.font = `56px ${pixelFont}`;
-    ctx.fillStyle = COLORS.title;
-    ctx.shadowColor = COLORS.title;
-    ctx.shadowBlur = GLOW_BLUR * 2;
+    ctx.fillStyle = palette.title;
+    if (palette.titleGlow > 0) {
+      ctx.shadowColor = palette.title;
+      ctx.shadowBlur = palette.titleGlow;
+    }
     ctx.fillText("CAÍDA", W / 2, 140);
     ctx.shadowBlur = 0;
 
     ctx.font = `11px ${pixelFont}`;
-    ctx.fillStyle = COLORS.dim;
+    ctx.fillStyle = palette.dim;
     ctx.fillText("ENCAJA LAS PIEZAS Y LIMPIA LÍNEAS", W / 2, 195);
 
     // Controles
@@ -492,9 +560,11 @@ export function createTetrisGame(
     if (Math.floor(performance.now() / 500) % 2 === 0) {
       ctx.textAlign = "center";
       ctx.font = `${touch ? 24 : 14}px ${pixelFont}`;
-      ctx.fillStyle = COLORS.accent;
-      ctx.shadowColor = COLORS.accent;
-      ctx.shadowBlur = GLOW_BLUR;
+      ctx.fillStyle = palette.accent;
+      if (palette.ctaGlow > 0) {
+        ctx.shadowColor = palette.accent;
+        ctx.shadowBlur = palette.ctaGlow;
+      }
       ctx.fillText(
         touch ? "TOCA LA PANTALLA PARA EMPEZAR" : "PULSA ENTER PARA EMPEZAR",
         W / 2,
@@ -506,19 +576,21 @@ export function createTetrisGame(
   };
 
   const draw = () => {
-    ctx.fillStyle = COLORS.background;
+    ctx.fillStyle = palette.background;
     ctx.fillRect(0, 0, W, H);
     drawGrid();
 
     if (phase === "ready") {
       drawStartScreen();
-      return;
+    } else {
+      drawBoard();
+      // En gameover la pieza que no cabe no se dibuja encima del tablero.
+      if (phase === "playing") drawCurrent();
+      drawPanel();
     }
 
-    drawBoard();
-    // En gameover la pieza que no cabe no se dibuja encima del tablero.
-    if (phase === "playing") drawCurrent();
-    drawPanel();
+    // Capa CRT de la skin (scanlines y viñeta) por encima de todo.
+    if (crtLayer) ctx.drawImage(crtLayer, 0, 0);
   };
 
   // ── Loop ──────────────────────────────────────────────────────────────────
@@ -576,6 +648,14 @@ export function createTetrisGame(
       draw(); // repinta los textos aunque el motor esté en pausa
     },
 
+    setSkin(skin: SkinId) {
+      // Solo cambia la paleta: no toca fase, tablero, piezas, puntos ni el loop.
+      palette = PALETTES[isSkinId(skin) ? skin : DEFAULT_SKIN];
+      crtLayer = createCrtLayer(W, H, palette);
+      blockTiles = createBlockTiles(palette); // null fuera de `retro`
+      draw(); // repinta aunque el motor esté en pausa
+    },
+
     reset() {
       tap = null;
       initGame("ready");
@@ -593,6 +673,9 @@ export function createTetrisGame(
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("pointercancel", onPointerCancel);
+      // Libera los recursos de la skin.
+      crtLayer = null;
+      blockTiles = null;
     },
   };
 }
