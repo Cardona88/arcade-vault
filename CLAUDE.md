@@ -9,7 +9,7 @@ Arcade Vault: plataforma de juegos en línea donde los usuarios juegan y compite
 Estado actual:
 
 - Pantallas: home (`/`), biblioteca (`/biblioteca`), detalle de juego (`/juegos/[id]`), reproductor (`/juegos/[id]/jugar`), salón de la fama (`/salon`, con pestañas `?juego=`), acceso (`/acceso`) y acerca de (`/acerca-de`, con formulario de contacto).
-- 4 juegos jugables con motor real en canvas: ROCAS (asteroids), CAÍDA (tetris), BLOQUE BUSTER (arkanoid) y SERPENTINA (snake). El resto del catálogo usa una "arena simulada". El detalle de cada juego (slug, motor, spec, código, assets y estado en la base de datos) está en `references/implemented-games.md`; actualízalo al añadir o implementar un juego.
+- 5 juegos jugables con motor real en canvas: ROCAS (asteroids), CAÍDA (tetris), BLOQUE BUSTER (arkanoid), SERPENTINA (snake) y CHISPA (chispa, juego original de la game jam). Todos tienen skins (`clasico`, `neon`, `retro`) y mando táctil en móvil. El resto del catálogo usa una "arena simulada". El detalle de cada juego (slug, motor, spec, código, assets y estado en la base de datos) está en `references/implemented-games.md`; actualízalo al añadir o implementar un juego.
 - Leaderboard real en Supabase: al terminar una partida se guarda la puntuación y se muestra el top 10 por juego.
 - La sesión de usuario es simulada (`components/session-provider.tsx`, guarda el usuario en `localStorage` con la clave `av_user`). Todavía no hay Supabase Auth.
 
@@ -26,12 +26,12 @@ No hay ningún test runner configurado. La verificación visual se hace con el n
 
 ## Flujo de trabajo: desarrollo guiado por specs
 
-Toda funcionalidad grande empieza con una spec en `specs/NN-slug.md` (numeradas, actualmente 01–09).
+Toda funcionalidad grande empieza con una spec en `specs/NN-slug.md` (numeradas, actualmente 01–17). Las specs de la game jam viven en `specs/game-jam/<game-id>/` hasta moverse a `specs/NN-…`.
 
 - `/spec <descripción>` — diseña una spec nueva en estado Borrador (skill en `.agents/skills/spec/`, enlazada desde `.claude/skills/spec`).
 - `/spec-impl <NN-spec>` — implementa una spec **Aprobada**: crea la rama `spec-NN-slug` (automático según `specs/.spec-config.yml`) y avanza paso a paso. Al terminar, la spec se marca como `Implementado` y la rama se fusiona a `main`.
 - `/spec-impl-game <NN-spec>` — skill propia (`.claude/skills/spec-impl-game/`) para specs de juegos: sigue el mismo flujo que `/spec-impl` (inyecta su `SKILL.md`) y, al terminar el último paso, lanza en secuencia el subagente `skin-designer` y después `mobile-porter`. No hace commits ni merges.
-- `/new-game <carpeta de references/started-games/ o descripción>` — skill propia (`.claude/skills/new-game/`) que genera la spec de un juego nuevo integrado con el reproductor, el HUD y el leaderboard. Usa `template.md` y `engine-contract.md` de esa carpeta. Se implementa después con `/spec-impl`.
+- `/new-game <carpeta de references/started-games/ o descripción>` — skill propia (`.claude/skills/new-game/`) que genera la spec de un juego nuevo integrado con el reproductor, el HUD y el leaderboard. Usa `template.md` y `engine-contract.md` de esa carpeta. Se implementa después con `/spec-impl-game`.
 - Las skills `spec` y `spec-impl` vienen de `Klerith/fernando-skills` (`skills-lock.json`); se instalan con `npx skills@latest add Klerith/fernando-skills`.
 - Commits en formato Conventional Commits (`feat(snake): …`, `fix(player): …`, `docs(spec): …`).
 
@@ -40,11 +40,16 @@ Toda funcionalidad grande empieza con una spec en `specs/NN-slug.md` (numeradas,
 - Usa siempre `/frontend-design` para diseñar la interfaz de usuario.
 - Para juegos nuevos, usa `/new-game` en lugar de `/spec`.
 - Para implementar specs de juegos, usa `/spec-impl-game` en lugar de `/spec-impl`.
-- Para explorar juegos a partir de un tema, usa el subagente `game-jam` (`.claude/agents/game-jam.md`): diseña un juego y lo divide en 3 specs encadenadas en `specs/game-jam/<game-id>/` (`01-nucleo.md`, `02-contenido.md`, `03-pulido.md`, completas en formato SPEC 07–09, más `pitch.md`), en Borrador y para revisión. Se mueven en orden a `specs/NN-…` antes de `/spec-impl`.
-- Para decidir qué juego añadir, usa antes el subagente `game-planner` (`.claude/agents/game-planner.md`). Tiene memoria de proyecto en `.claude/agent-memory/game-planner/` (registro de sugerencias y decisiones, versionado con git).
-- Para revisar el sitio en móvil, usa el subagente `mobile-porter` (`.claude/agents/mobile-porter.md`): audita la web móvil (360–430 px, vertical y horizontal) y la experiencia de juego táctil según el contrato de la SPEC 13, y diseña lo que falte en una spec en Borrador (`specs/NN-movil-…`) para `/spec-impl`. Memoria de proyecto en `.claude/agent-memory/mobile-porter/` (estado y registro de hallazgos).
-- Para las skins de los juegos, usa el subagente `skin-designer` (`.claude/agents/skin-designer.md`): audita que cada juego con motor tenga las skins `clasico` (por defecto), `neon` y `retro`, comprueba su contraste sobre el tema oscuro y diseña las que falten en una spec en Borrador (`specs/NN-skins-…`) para `/spec-impl`. Memoria de proyecto en `.claude/agent-memory/skin-designer/` (decisiones y registro de paletas por juego).
-- Para revisar el rendimiento de un juego, usa el subagente `game-performance-booster` (`.claude/agents/game-performance-booster.md`): recibe el ID (slug) de un juego con motor, lo audita contra los puntos calientes que resolvió la SPEC 17 (`shadowBlur`/`ctx.filter` por frame, fondos y textos redibujados, asignaciones en el bucle, `emitStats`, CSS que repinta, medidor `?perf=1`) y diseña los arreglos que falten en una spec en Borrador (`specs/NN-rendimiento-…`) para `/spec-impl`. Memoria de proyecto en `.claude/agent-memory/game-performance-booster/` (lecciones y registro de auditorías por juego).
+
+## Subagentes
+
+Definiciones en `.claude/agents/<nombre>.md` (léelas para el detalle). Los que tienen memoria de proyecto la guardan en `.claude/agent-memory/<nombre>/` (versionada con git). Las specs que generan quedan en Borrador.
+
+- `game-planner` — propone y prioriza qué juego añadir al catálogo. Úsalo antes de `/new-game`. Con memoria.
+- `game-jam` — a partir de un tema, diseña un juego original en 3 specs encadenadas + `pitch.md` en `specs/game-jam/<game-id>/`.
+- `skin-designer` — audita las skins `clasico`/`neon`/`retro` de cada motor y diseña las que falten (`specs/NN-skins-…`). Con memoria.
+- `mobile-porter` — audita la web móvil y el juego táctil (contrato de la SPEC 13) y diseña lo que falte (`specs/NN-movil-…`). Con memoria.
+- `game-performance-booster` — recibe el slug de un juego y audita su rendimiento contra la SPEC 17 (`specs/NN-rendimiento-…`). Con memoria.
 
 ## Hooks y MCP
 
@@ -70,7 +75,9 @@ Toda funcionalidad grande empieza con una spec en `specs/NN-slug.md` (numeradas,
 
 ### Motores de juego
 
-- `lib/games/types.ts` — contrato común: `EngineDefinition` (`create`, `width`, `height`, `label`, `hasLives`), `EngineInstance` (`setPaused`, `end`, `reset`, `destroy`) y `EngineCallbacks` (`onStats`, `onGameOver`, `onPauseRequest`).
+- `lib/games/types.ts` — contrato común: `EngineDefinition` (`create`, `width`, `height`, `label`, `hasLives`, `supportsSkins`, `touchControls?`), `EngineInstance` (`setPaused`, `end`, `reset`, `destroy` y opcionales `setSkin`, `input`, `setInputMode`, `getPerf`), `EngineCallbacks` (`onStats`, `onGameOver`, `onPauseRequest`) y `EngineOptions` (`skin`, `inputMode`, `perf?`).
+- Skins: `lib/games/skins.ts` (`SkinId` = `clasico` | `neon` | `retro`, por defecto `clasico`; se guarda por juego en `localStorage` con la clave `av_skin_<id>`). `lib/games/crt-layer.ts` prerrenderiza scanlines y viñeta para las skins que las usan.
+- Controles táctiles (SPEC 13): `components/games/touch-pad.tsx` (cruceta y botones según `touchControls`, con autorrepetición) y `components/games/use-input-mode.ts` (`keyboard` | `touch` por `(pointer: coarse)`).
 - `lib/games/registry.ts` — `ENGINES: Record<GameEngine, EngineDefinition>`; añadir un valor a `GameEngine` obliga a registrar su motor.
 - `lib/games/<juego>/` — cada motor en TypeScript puro sobre canvas (sin React): `constants.ts`, `entities.ts`, `engine.ts` y, si aplica, `levels.ts` / `sprites.ts`. Resolución interna 800×600.
 - `components/games/engine-canvas.tsx` monta el motor una sola vez y le pasa callbacks vía refs. `components/game-player.tsx` es el reproductor: HUD en React, pausa, game over y envío de la puntuación. Solo conoce el contrato, nunca un juego concreto.
