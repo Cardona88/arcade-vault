@@ -145,6 +145,17 @@ Plantillas de correo de Supabase (se cambian en el dashboard):
 - Confirm signup: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`
 - Reset password: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/acceso/nueva-clave`
 
+### Configuración del proyecto Supabase (paso 2)
+
+Proyecto: `https://jvvfsmhhzvkvqayjwmrx.supabase.co`. El MCP de Supabase no puede cambiar la configuración de Auth ni las plantillas de correo, así que estos ajustes se hacen a mano en el dashboard. Estado: **pendiente de hacer por el usuario**.
+
+- [ ] Authentication → URL Configuration → Site URL: `http://localhost:3000` (o la URL de producción si existe).
+- [ ] Authentication → URL Configuration → Redirect URLs: `http://localhost:3000/**` (y `https://<producción>/**`).
+- [ ] Authentication → Sign In / Providers → Email: «Confirm email» activado.
+- [ ] Authentication → Sign In / Providers → Email: «Minimum password length» = 8.
+- [ ] Authentication → Emails → Templates → «Confirm signup»: enlace `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`.
+- [ ] Authentication → Emails → Templates → «Reset password»: enlace `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/acceso/nueva-clave`.
+
 ---
 
 ## Plan de implementación
