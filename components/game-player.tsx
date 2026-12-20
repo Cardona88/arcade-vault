@@ -21,7 +21,7 @@ const cleanName = (v: string) =>
     .replace(/[^A-Z0-9_]/g, "")
     .slice(0, 10);
 
-type SaveStatus = "idle" | "saved" | "invalid" | "error";
+type SaveStatus = "idle" | "saved" | "invalid" | "name_taken" | "error";
 
 export function GamePlayer({ game }: { game: Game }) {
   const { user } = useSession();
@@ -48,8 +48,9 @@ export function GamePlayer({ game }: { game: Game }) {
   const showSkins = engine?.supportsSkins ?? false;
   const touchControls = engine?.touchControls;
 
-  // Nombre editable en el modal; mientras no se edite, sigue a la sesión.
-  const name = nameInput ?? user?.name ?? "INVITADO";
+  // Con sesión, el alias es fijo (el servidor lo vuelve a leer al guardar).
+  // Como invitado, nombre editable en el modal.
+  const name = user ? user.name : (nameInput ?? "INVITADO");
   // Motor real: nivel del motor. Arena simulada: derivado de la puntuación
   // (sube cada 2.500 puntos).
   const level = hasEngine ? engineLevel : 1 + Math.floor(score / 2500);
@@ -309,13 +310,20 @@ export function GamePlayer({ game }: { game: Game }) {
             {saveStatus !== "saved" ? (
               <>
                 <div className="input-row">
-                  <input
-                    value={name}
-                    onChange={(e) => setNameInput(cleanName(e.target.value))}
-                    placeholder="TUS INICIALES"
-                    maxLength={10}
-                    disabled={saving}
-                  />
+                  {user ? (
+                    <div className="save-as" title="Guardas con el alias de tu cuenta">
+                      {user.name}
+                    </div>
+                  ) : (
+                    <input
+                      value={name}
+                      onChange={(e) => setNameInput(cleanName(e.target.value))}
+                      placeholder="TUS INICIALES"
+                      maxLength={10}
+                      disabled={saving}
+                      aria-label="Nombre para el salón de la fama"
+                    />
+                  )}
                   <button type="button" className="btn yellow" onClick={save} disabled={saving}>
                     {saving ? "GUARDANDO..." : "GUARDAR PUNTUACIÓN"}
                   </button>
@@ -323,6 +331,11 @@ export function GamePlayer({ game }: { game: Game }) {
                 {!saving && saveStatus === "invalid" && (
                   <div className="save-msg" role="alert">
                     NOMBRE NO VÁLIDO: 1-10 CARACTERES A-Z, 0-9 O _
+                  </div>
+                )}
+                {!saving && saveStatus === "name_taken" && (
+                  <div className="save-msg" role="alert">
+                    ESE ALIAS ES DE UN JUGADOR REGISTRADO
                   </div>
                 )}
                 {!saving && saveStatus === "error" && (
