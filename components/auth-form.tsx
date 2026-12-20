@@ -1,9 +1,16 @@
 "use client";
 
 import { Suspense, useActionState, useEffect, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "@/components/session-provider";
-import { requestPasswordReset, signIn, signUp, type AuthActionState } from "@/app/acceso/actions";
+import {
+  requestPasswordReset,
+  signIn,
+  signInWithProvider,
+  signUp,
+  type AuthActionState,
+} from "@/app/acceso/actions";
 
 type View = "in" | "up" | "forgot";
 type Field = "email" | "password" | "alias";
@@ -39,13 +46,35 @@ function formError(state: AuthActionState): { text: string; tone: "error" | "war
   }
 }
 
+const URL_ERRORS: Record<string, string> = {
+  enlace: "EL ENLACE NO ES VÁLIDO O HA CADUCADO. PIDE UNO NUEVO.",
+  oauth: "NO SE PUDO ENTRAR CON GOOGLE O GITHUB. INTÉNTALO DE NUEVO.",
+};
+
 function LinkErrorNotice() {
   const params = useSearchParams();
-  if (params.get("error") !== "enlace") return null;
+  const message = URL_ERRORS[params.get("error") ?? ""];
+  if (!message) return null;
   return (
     <p className="auth-notice warn" role="alert">
-      EL ENLACE NO ES VÁLIDO O HA CADUCADO. PIDE UNO NUEVO.
+      {message}
     </p>
+  );
+}
+
+/** Botones de Google y GitHub. Deshabilitados mientras se redirige al proveedor. */
+function OAuthButtons() {
+  const { pending, data } = useFormStatus();
+  const sending = pending ? data?.get("provider") : null;
+  return (
+    <div className="social">
+      <button className="btn ghost" type="submit" name="provider" value="google" disabled={pending}>
+        {sending === "google" ? "ABRIENDO…" : <>◆&nbsp; GOOGLE</>}
+      </button>
+      <button className="btn ghost" type="submit" name="provider" value="github" disabled={pending}>
+        {sending === "github" ? "ABRIENDO…" : <>▣&nbsp; GITHUB</>}
+      </button>
+    </div>
   );
 }
 
@@ -267,6 +296,15 @@ export function AuthForm() {
               >
                 JUGAR COMO INVITADO
               </button>
+            )}
+
+            {view !== "forgot" && (
+              <>
+                <div className="auth-divider">O CONTINÚA CON</div>
+                <form action={signInWithProvider}>
+                  <OAuthButtons />
+                </form>
+              </>
             )}
           </>
         )}
