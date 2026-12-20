@@ -11,8 +11,7 @@ export function Nav() {
   const [open, setOpen] = useState(false);
 
   const homeActive = pathname === "/";
-  const libraryActive =
-    pathname.startsWith("/biblioteca") || pathname.startsWith("/juegos");
+  const libraryActive = pathname.startsWith("/biblioteca") || pathname.startsWith("/juegos");
   const hallActive = pathname.startsWith("/salon");
   const aboutActive = pathname.startsWith("/acerca-de");
   const authActive = pathname.startsWith("/acceso");
@@ -47,7 +46,13 @@ export function Nav() {
           <span>CRÉDITOS · 03</span>
         </div>
         {user ? (
-          <button type="button" className="btn ghost auth-btn" onClick={signOut}>
+          <button
+            type="button"
+            className="btn ghost auth-btn"
+            onClick={() => void signOut()}
+            title="Cerrar sesión"
+            aria-label={`${user.name}: cerrar sesión`}
+          >
             {user.name} ▾
           </button>
         ) : (
@@ -65,10 +70,7 @@ export function Nav() {
         </button>
       </nav>
 
-      <div
-        className={"av-mobile-backdrop" + (open ? " open" : "")}
-        onClick={close}
-      ></div>
+      <div className={"av-mobile-backdrop" + (open ? " open" : "")} onClick={close}></div>
       <aside className={"av-mobile-panel" + (open ? " open" : "")}>
         <div className="pixel neon-cyan" style={{ fontSize: 11, marginBottom: 16 }}>
           MENÚ
@@ -85,9 +87,22 @@ export function Nav() {
         <Link href="/acerca-de" className={aboutActive ? "active" : ""} onClick={close}>
           Acerca de
         </Link>
-        <Link href="/acceso" className={authActive ? "active" : ""} onClick={close}>
-          {user ? "Cuenta" : "Iniciar Sesión"}
-        </Link>
+        {user ? (
+          <button
+            type="button"
+            className="av-mobile-signout"
+            onClick={() => {
+              close();
+              void signOut();
+            }}
+          >
+            Cerrar sesión · {user.name}
+          </button>
+        ) : (
+          <Link href="/acceso" className={authActive ? "active" : ""} onClick={close}>
+            Iniciar Sesión
+          </Link>
+        )}
         <div style={{ flex: 1 }}></div>
         <div
           className="pixel"

@@ -377,6 +377,17 @@ body {
 .av-mobile-panel a.active {
   color: var(--cyan);
 }
+.av-mobile-panel .av-mobile-signout {
+  padding: 14px 12px;
+  font-family: var(--pixel);
+  font-size: 11px;
+  text-align: left;
+  color: var(--magenta);
+  background: none;
+  border: 0;
+  border-bottom: 1px dashed var(--line-2);
+  cursor: pointer;
+}
 .av-mobile-backdrop {
   position: fixed;
   inset: 0;
