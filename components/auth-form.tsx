@@ -6,7 +6,7 @@ import { useSession } from "@/components/session-provider";
 
 export function AuthForm() {
   const router = useRouter();
-  const { login, signOut } = useSession();
+  const { signOut } = useSession();
   const [tab, setTab] = useState<"in" | "up">("in");
   const [username, setUsername] = useState("");
   const [pass, setPass] = useState("");
@@ -14,8 +14,7 @@ export function AuthForm() {
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    // Temporal hasta reescribir el formulario con Supabase Auth (paso 9).
-    login({ id: "local", name: (username || "PLAYER1").toUpperCase().slice(0, 10), email });
+    // Temporal: el formulario se conecta a Supabase Auth en el paso 9.
     router.push("/");
   };
 
