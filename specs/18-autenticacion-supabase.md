@@ -1,6 +1,6 @@
 # SPEC 18 — Autenticación con Supabase Auth: registro, acceso y recuperación de contraseña
 
-> **Estado:** Approved
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 04, SPEC 06
 > **Fecha:** 2026-12-17
 > **Objetivo:** Sustituir la sesión simulada de `localStorage` por Supabase Auth con email y contraseña (registro con alias único, confirmación de correo, acceso, cierre de sesión y recuperación de contraseña) y con OAuth de Google y GitHub, y ligar las puntuaciones de los usuarios registrados a su cuenta.
