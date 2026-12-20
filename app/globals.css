@@ -2020,6 +2020,21 @@ body {
   line-height: 1.6;
   color: var(--ink-dim);
 }
+.auth-checking {
+  margin: 24px 0 8px;
+  text-align: center;
+  font-family: var(--pixel);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--ink-dim);
+}
+.auth-forgot-head h3.auth-expired {
+  color: var(--magenta);
+  text-shadow: 0 0 8px rgba(255, 0, 110, 0.55);
+}
+a.btn {
+  text-decoration: none;
+}
 .btn:disabled {
   opacity: 0.55;
   cursor: wait;
