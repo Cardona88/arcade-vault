@@ -207,38 +207,40 @@ Proyecto: `https://jvvfsmhhzvkvqayjwmrx.supabase.co`. El MCP de Supabase no pued
 
 ## Criterios de aceptación
 
-- [ ] `npm run build`, `npm run lint` y `npx tsc --noEmit` terminan sin errores.
+> Verificación del 2026-12-20. Marcados solo los comprobados: en el navegador, con `curl` contra los Route Handlers, con SQL en transacciones revertidas (RLS y trigger) y con el login real de Google y GitHub (perfil `JUANMANUEL` con las dos identidades enlazadas). El flujo de email y contraseña queda pendiente de cambiar las plantillas de correo en el dashboard.
+
+- [x] `npm run build`, `npm run lint` y `npx tsc --noEmit` terminan sin errores.
 - [ ] Registrarse con email, contraseña de 8+ caracteres y alias libre muestra «REVISA TU CORREO» y no inicia sesión.
 - [ ] El correo de confirmación lleva a `/auth/confirm`, inicia sesión y redirige a `/` con el alias visible en el nav.
 - [ ] Registrarse con un alias ya usado muestra el error de alias ocupado y no crea usuario en `auth.users`.
 - [ ] Un alias con minúsculas (`kai_01`) se guarda como `KAI_01`.
-- [ ] Un alias con caracteres fuera de `[A-Z0-9_]` o de más de 10 caracteres muestra error de validación sin llamar a Supabase.
-- [ ] Una contraseña de 7 caracteres muestra error de validación.
+- [x] Un alias con caracteres fuera de `[A-Z0-9_]` o de más de 10 caracteres muestra error de validación sin llamar a Supabase.
+- [x] Una contraseña de 7 caracteres muestra error de validación.
 - [ ] Entrar con email y contraseña correctos lleva a `/` con el alias en el nav.
-- [ ] Entrar con contraseña incorrecta muestra «EMAIL O CONTRASEÑA INCORRECTOS».
+- [x] Entrar con contraseña incorrecta muestra «EMAIL O CONTRASEÑA INCORRECTOS».
 - [ ] Entrar con una cuenta sin confirmar muestra el aviso de confirmar el correo.
 - [ ] Recargar la página mantiene la sesión.
 - [ ] Pulsar el alias en el nav cierra la sesión; al recargar sigue cerrada.
 - [ ] «¿Olvidaste tu contraseña?» envía el correo; su enlace abre `/acceso/nueva-clave`; la nueva contraseña permite entrar y la antigua ya no.
-- [ ] `/acceso/nueva-clave` sin sesión de recuperación muestra «ENLACE CADUCADO».
-- [ ] Un enlace de correo manipulado o caducado redirige a `/acceso?error=enlace` y muestra un aviso.
-- [ ] `/auth/confirm?…&next=//evil.com` no redirige fuera del sitio.
+- [x] `/acceso/nueva-clave` sin sesión de recuperación muestra «ENLACE CADUCADO».
+- [x] Un enlace de correo manipulado o caducado redirige a `/acceso?error=enlace` y muestra un aviso.
+- [x] `/auth/confirm?…&next=//evil.com` no redirige fuera del sitio.
 - [ ] Con sesión, al terminar una partida no hay campo de nombre; la fila nueva en `scores` lleva el alias y el `user_id` del usuario.
 - [ ] Como invitado, guardar con un nombre libre funciona y la fila lleva `user_id` nulo.
 - [ ] Como invitado, guardar con un alias registrado muestra el aviso y no inserta fila.
-- [ ] Un insert directo con la publishable key (rol `anon`) con un alias registrado o con `user_id` no nulo es rechazado por RLS.
+- [x] Un insert directo con la publishable key (rol `anon`) con un alias registrado o con `user_id` no nulo es rechazado por RLS.
 - [ ] «JUGAR COMO INVITADO» lleva a `/` sin sesión.
 - [ ] ~~`/acceso` no muestra botones de Google ni GitHub.~~ (sustituido por los criterios de OAuth)
-- [ ] `/acceso` muestra los botones GOOGLE y GITHUB en las vistas de iniciar sesión y crear cuenta.
-- [ ] Pulsar GOOGLE o GITHUB lleva a la pantalla del proveedor; al aceptar vuelve a `/` con sesión y un alias en el nav.
-- [ ] La primera entrada por OAuth crea una fila en `profiles` con un alias válido (`^[A-Z0-9_]{1,10}$`), único aunque el nombre ya esté ocupado.
+- [x] `/acceso` muestra los botones GOOGLE y GITHUB en las vistas de iniciar sesión y crear cuenta.
+- [x] Pulsar GOOGLE o GITHUB lleva a la pantalla del proveedor; al aceptar vuelve a `/` con sesión y un alias en el nav.
+- [x] La primera entrada por OAuth crea una fila en `profiles` con un alias válido (`^[A-Z0-9_]{1,10}$`), único aunque el nombre ya esté ocupado.
 - [ ] Una partida guardada tras entrar con OAuth lleva ese alias y el `user_id`.
-- [ ] `/auth/callback` sin `code` o con un `code` inválido redirige a `/acceso?error=oauth` y muestra el aviso.
-- [ ] `/auth/callback?…&next=//evil.com` no redirige fuera del sitio.
-- [ ] El registro con email sigue rechazando un alias ocupado (el trigger no le genera otro).
-- [ ] Tras cargar la app, `localStorage` no contiene `av_user`.
-- [ ] `get_advisors` (security) no devuelve avisos nuevos sobre `profiles`, `scores` ni el trigger.
-- [ ] `/acceso` y `/acceso/nueva-clave` se ven bien a 360 px de ancho.
+- [x] `/auth/callback` sin `code` o con un `code` inválido redirige a `/acceso?error=oauth` y muestra el aviso.
+- [x] `/auth/callback?…&next=//evil.com` no redirige fuera del sitio.
+- [x] El registro con email sigue rechazando un alias ocupado (el trigger no le genera otro).
+- [x] Tras cargar la app, `localStorage` no contiene `av_user`.
+- [x] `get_advisors` (security) no devuelve avisos nuevos sobre `profiles`, `scores` ni el trigger.
+- [x] `/acceso` y `/acceso/nueva-clave` se ven bien a 360 px de ancho.
 
 ---
 
