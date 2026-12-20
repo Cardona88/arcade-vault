@@ -23,7 +23,7 @@ export async function createClient(): Promise<SupabaseClient<Database>> {
           );
         } catch {
           // Desde un Server Component no se pueden escribir cookies.
-          // El refresco de sesión llegará con proxy.ts en la spec de Auth.
+          // proxy.ts refresca la sesión en cada petición.
         }
       },
     },
