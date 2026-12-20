@@ -8,10 +8,10 @@ Arcade Vault: plataforma de juegos en línea donde los usuarios juegan y compite
 
 Estado actual:
 
-- Pantallas: home (`/`), biblioteca (`/biblioteca`), detalle de juego (`/juegos/[id]`), reproductor (`/juegos/[id]/jugar`), salón de la fama (`/salon`, con pestañas `?juego=`), acceso (`/acceso`) y acerca de (`/acerca-de`, con formulario de contacto).
+- Pantallas: home (`/`), biblioteca (`/biblioteca`), detalle de juego (`/juegos/[id]`), reproductor (`/juegos/[id]/jugar`), salón de la fama (`/salon`, con pestañas `?juego=`), acceso (`/acceso`, con `/acceso/nueva-clave` para cambiar la contraseña) y acerca de (`/acerca-de`, con formulario de contacto).
 - 5 juegos jugables con motor real en canvas: ROCAS (asteroids), CAÍDA (tetris), BLOQUE BUSTER (arkanoid), SERPENTINA (snake) y CHISPA (chispa, juego original de la game jam). Todos tienen skins (`clasico`, `neon`, `retro`) y mando táctil en móvil. El resto del catálogo usa una "arena simulada". El detalle de cada juego (slug, motor, spec, código, assets y estado en la base de datos) está en `references/implemented-games.md`; actualízalo al añadir o implementar un juego.
 - Leaderboard real en Supabase: al terminar una partida se guarda la puntuación y se muestra el top 10 por juego.
-- La sesión de usuario es simulada (`components/session-provider.tsx`, guarda el usuario en `localStorage` con la clave `av_user`). Todavía no hay Supabase Auth.
+- Sesión real con Supabase Auth (SPEC 18): email y contraseña, confirmación de correo obligatoria, recuperación de contraseña y alias único en `public.profiles`. El invitado sigue pudiendo jugar y guardar con un nombre libre que no sea el alias de un registrado.
 
 ## Comandos
 
@@ -26,7 +26,7 @@ No hay ningún test runner configurado. La verificación visual se hace con el n
 
 ## Flujo de trabajo: desarrollo guiado por specs
 
-Toda funcionalidad grande empieza con una spec en `specs/NN-slug.md` (numeradas, actualmente 01–17). Las specs de la game jam viven en `specs/game-jam/<game-id>/` hasta moverse a `specs/NN-…`.
+Toda funcionalidad grande empieza con una spec en `specs/NN-slug.md` (numeradas, actualmente 01–18). Las specs de la game jam viven en `specs/game-jam/<game-id>/` hasta moverse a `specs/NN-…`.
 
 - `/spec <descripción>` — diseña una spec nueva en estado Borrador (skill en `.agents/skills/spec/`, enlazada desde `.claude/skills/spec`).
 - `/spec-impl <NN-spec>` — implementa una spec **Aprobada**: crea la rama `spec-NN-slug` (automático según `specs/.spec-config.yml`) y avanza paso a paso. Al terminar, la spec se marca como `Implementado` y la rama se fusiona a `main`.
@@ -68,10 +68,21 @@ Definiciones en `.claude/agents/<nombre>.md` (léelas para el detalle). Los que 
 - `lib/supabase/env.ts` valida `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 - `lib/supabase/server.ts` (`createClient` async, con cookies; uno nuevo por petición) y `lib/supabase/client.ts` (navegador). Ambos tipados con `Database`.
 - `lib/supabase/database.types.ts` — tipos generados. Regenerarlos tras cada migración (MCP de Supabase `generate_typescript_types`).
-- `supabase/migrations/` — tablas `games` y `scores`, vista `leaderboard` (mejor marca por jugador y juego, `security_invoker`), RLS con lectura pública e insert público en `scores`. Restricciones: nombre `^[A-Z0-9_]{1,10}$`, score entre 0 y 10 000 000.
+- `supabase/migrations/` — tablas `games`, `scores` y `profiles`, vista `leaderboard` (mejor marca por `player_name` y juego, `security_invoker`). Restricciones: nombre y alias `^[A-Z0-9_]{1,10}$`, score entre 0 y 10 000 000.
+  - `profiles` (`id` → `auth.users`, `alias` único): lectura pública, sin políticas de escritura. La crea el trigger `security definer` `handle_new_user` con `raw_user_meta_data.alias` al registrarse; si el alias falla, Supabase rechaza el registro.
+  - `scores.user_id` (nullable, `on delete set null`). Insert en `scores`: `anon` solo con `user_id` nulo y un nombre que no sea un alias de `profiles`; `authenticated` solo con `user_id = auth.uid()` y su propio alias.
 - `lib/leaderboard.ts` — `getLeaderboard(gameId, limit)` (solo servidor; llama a `connection()` fuera del `try`). Devuelve `{ ok: true, rows } | { ok: false }`.
-- `app/juegos/[id]/jugar/actions.ts` — Server Action `submitScore`, valida la entrada (no confía en el cliente) y devuelve `saved | invalid | error`.
+- `app/juegos/[id]/jugar/actions.ts` — Server Action `submitScore`, valida la entrada (no confía en el cliente) y devuelve `saved | invalid | name_taken | error`. Con sesión, alias y `user_id` salen de `getUser()` + `profiles` e ignora el `name` del cliente.
 - `app/api/health/supabase/route.ts` — `GET /api/health/supabase` para comprobar la conexión.
+
+### Autenticación (SPEC 18)
+
+- `proxy.ts` (raíz) — refresca la cookie de sesión de Supabase en cada petición con `getUser()`. No protege rutas. El `matcher` excluye `_next/static`, `_next/image`, imágenes y `public/games/`.
+- `app/acceso/actions.ts` — Server Actions `signIn`, `signUp` (comprueba el alias antes y lo pasa en `options.data`), `signOut`, `requestPasswordReset` (responde siempre `check_email`) y `updatePassword`. Devuelven `AuthActionState`.
+- `app/auth/confirm/route.ts` — verifica los enlaces de los correos con `token_hash` + `verifyOtp` y redirige a `next` (solo rutas relativas, sin `//`) o a `/acceso?error=enlace`.
+- `components/auth-form.tsx` — vistas iniciar sesión, crear cuenta y recuperar contraseña con `useActionState`. `components/new-password-form.tsx` — formulario de `/acceso/nueva-clave` (sin sesión de recuperación muestra «ENLACE CADUCADO»).
+- `components/session-provider.tsx` — carga el usuario en el cliente al montar (`getUser()` + alias de `profiles`) y escucha `onAuthStateChange`. Expone `user`, `refresh()` y `signOut()`. No se lee la sesión en `app/layout.tsx` para no hacer dinámicas todas las páginas con `cacheComponents`. Borra la clave antigua `av_user` de `localStorage`.
+- Configuración manual en el dashboard de Supabase (Site URL, Redirect URLs, «Confirm email», contraseña mínima 8, plantillas con `token_hash`): ver la sección correspondiente de `specs/18-autenticacion-supabase.md`.
 
 ### Motores de juego
 
