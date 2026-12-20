@@ -3,7 +3,7 @@
 > **Estado:** Approved
 > **Depende de:** SPEC 01, SPEC 04, SPEC 06
 > **Fecha:** 2026-12-17
-> **Objetivo:** Sustituir la sesión simulada de `localStorage` por Supabase Auth con email y contraseña (registro con alias único, confirmación de correo, acceso, cierre de sesión y recuperación de contraseña) y ligar las puntuaciones de los usuarios registrados a su cuenta.
+> **Objetivo:** Sustituir la sesión simulada de `localStorage` por Supabase Auth con email y contraseña (registro con alias único, confirmación de correo, acceso, cierre de sesión y recuperación de contraseña) y con OAuth de Google y GitHub, y ligar las puntuaciones de los usuarios registrados a su cuenta.
 
 ---
 
@@ -15,13 +15,13 @@ La SPEC 04 dejó fuera de alcance, de forma explícita, Supabase Auth, `proxy.ts
 
 Decisiones ya tomadas por el usuario en la fase de preguntas:
 
-- Solo email y contraseña. OAuth (Google, GitHub) va en otra spec.
+- Email y contraseña. ~~OAuth (Google, GitHub) va en otra spec.~~ **Ampliado el 2026-12-20:** OAuth con Google y GitHub entra en esta spec (ver «Ampliación: OAuth con Google y GitHub»).
 - Tabla `public.profiles` con alias único compatible con el leaderboard (`^[A-Z0-9_]{1,10}$`). Se entra con el email.
 - Confirmación de correo obligatoria.
 - Recuperación de contraseña completa.
 - Columna `user_id` opcional en `scores`. El invitado sigue pudiendo jugar y guardar con un nombre libre, **salvo** un alias que ya pertenezca a un registrado.
 - Flujo con Server Actions y `proxy.ts`.
-- Se quitan los botones de Google y GitHub. Se mantiene «JUGAR COMO INVITADO».
+- ~~Se quitan los botones de Google y GitHub.~~ **Ampliado:** los botones de Google y GitHub vuelven y funcionan con OAuth. Se mantiene «JUGAR COMO INVITADO».
 
 ---
 
@@ -43,10 +43,10 @@ Decisiones ya tomadas por el usuario en la fase de preguntas:
 - `submitScore` actualizado: alias y `user_id` salen del servidor, nunca del cliente; nuevo estado `name_taken`.
 - Configuración manual del proyecto Supabase (plantillas de correo, Site URL, URLs de redirección, longitud mínima de contraseña), documentada como paso del plan.
 - `CLAUDE.md` actualizado (sección de sesión y Supabase).
+- **Ampliación:** acceso con Google y GitHub (OAuth): botones en `/acceso`, Server Action `signInWithProvider`, Route Handler `app/auth/callback/route.ts` y alias automático en el trigger para las cuentas OAuth.
 
 **Fuera de alcance (para otras specs):**
 
-- OAuth con Google o GitHub.
 - Magic link y acceso por alias.
 - Página de perfil: cambiar alias, cambiar email, borrar cuenta.
 - Rutas protegidas (ninguna pantalla exige sesión).
@@ -145,6 +145,39 @@ Plantillas de correo de Supabase (se cambian en el dashboard):
 - Confirm signup: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`
 - Reset password: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/acceso/nueva-clave`
 
+### Ampliación: OAuth con Google y GitHub
+
+Los proveedores Google y GitHub ya están configurados en el dashboard de Supabase (Client ID y Secret en Authentication → Sign In / Providers).
+
+**Flujo.** El botón envía un formulario a la Server Action `signInWithProvider(formData)` con `provider = "google" | "github"`. La acción llama a `supabase.auth.signInWithOAuth({ provider, options: { redirectTo: "<origin>/auth/callback" } })` con el cliente de servidor (guarda el `code_verifier` de PKCE en una cookie) y redirige a `data.url`. El proveedor vuelve a Supabase y Supabase a `/auth/callback?code=…`.
+
+| Ruta             | Qué hace                                                                                                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/auth/callback` | `GET ?code=…&next=…`. `exchangeCodeForSession(code)` y redirige a `next` (mismas reglas que `/auth/confirm`, por defecto `/`). Si falla, `/acceso?error=oauth`. |
+
+**Alias de las cuentas OAuth.** El proveedor no envía `alias`. `public.handle_new_user()` se amplía:
+
+- Si `raw_user_meta_data.alias` existe (registro con email), se comporta igual que antes: se inserta tal cual y, si es inválido o está repetido, el registro falla.
+- Si no existe (OAuth), genera uno: toma `user_name` (GitHub), `preferred_username`, `name`/`full_name` (Google) o la parte local del email, en ese orden; lo pasa a mayúsculas, quita lo que no sea `[A-Z0-9_]` y lo corta a 10 caracteres (si queda vacío, `JUGADOR`). Si ya existe, prueba con sufijo numérico (`KAI1`, `KAI2`…, recortando la base para no pasar de 10).
+
+Cambiar el alias generado queda fuera de alcance (página de perfil).
+
+**Mismo email.** Supabase enlaza automáticamente la identidad OAuth con una cuenta existente si el email coincide y está verificado. No se añade lógica propia.
+
+**Errores.** Proveedor inválido en la Server Action o fallo de `signInWithOAuth`: redirige a `/acceso?error=oauth`. `/acceso` muestra «NO SE PUDO ENTRAR CON GOOGLE O GITHUB. INTÉNTALO DE NUEVO.».
+
+### Configuración del proyecto Supabase (paso 2)
+
+Proyecto: `https://jvvfsmhhzvkvqayjwmrx.supabase.co`. El MCP de Supabase no puede cambiar la configuración de Auth ni las plantillas de correo, así que estos ajustes se hacen a mano en el dashboard. Estado: **pendiente de hacer por el usuario**.
+
+- [ ] Authentication → URL Configuration → Site URL: `http://localhost:3000` (o la URL de producción si existe).
+- [ ] Authentication → URL Configuration → Redirect URLs: `http://localhost:3000/**` (y `https://<producción>/**`). Cubre también `/auth/callback` de OAuth.
+- [x] Authentication → Sign In / Providers: Google y GitHub activados con su Client ID y Secret (hecho por el usuario). En las apps OAuth de Google y GitHub, la URL de callback es `https://jvvfsmhhzvkvqayjwmrx.supabase.co/auth/v1/callback`.
+- [ ] Authentication → Sign In / Providers → Email: «Confirm email» activado.
+- [ ] Authentication → Sign In / Providers → Email: «Minimum password length» = 8.
+- [ ] Authentication → Emails → Templates → «Confirm signup»: enlace `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`.
+- [ ] Authentication → Emails → Templates → «Reset password»: enlace `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/acceso/nueva-clave`.
+
 ---
 
 ## Plan de implementación
@@ -163,42 +196,60 @@ Plantillas de correo de Supabase (se cambian en el dashboard):
 12. **Puntuaciones.** Actualizar `submitScore`: con sesión, el alias y `user_id` salen de `getUser()` + `profiles` y se ignora `name` del cliente; sin sesión, rechaza con `name_taken` un nombre que exista en `profiles`. En `components/game-player.tsx`, con sesión no se muestra el campo de nombre; con `name_taken`, se muestra «ESE ALIAS ES DE UN JUGADOR REGISTRADO».
 13. **Documentación.** Actualizar `CLAUDE.md` (sesión real, `proxy.ts`, `profiles`, rutas nuevas, nuevas políticas de `scores`) y `README.md` si menciona la sesión simulada.
 
+**Ampliación OAuth (pasos 14–17):**
+
+14. **Migración del trigger.** Nueva migración `<timestamp>_auth_oauth_alias.sql` con `create or replace function public.handle_new_user()` que genera el alias para cuentas OAuth. Mantener `security definer`, `search_path = ''` y el `revoke execute`. Verificar con `get_advisors`.
+15. **OAuth en servidor.** Server Action `signInWithProvider` en `app/acceso/actions.ts` y Route Handler `app/auth/callback/route.ts`. Extraer `safeNext` a un módulo compartido con `/auth/confirm`.
+16. **Botones.** Volver a añadir en `components/auth-form.tsx` el separador «O CONTINÚA CON» y los botones GOOGLE y GITHUB (solo en las vistas `in` y `up`), deshabilitados mientras se envía. Aviso para `?error=oauth`.
+17. **Documentación.** Actualizar `CLAUDE.md` con OAuth y el alias automático.
+
 ---
 
 ## Criterios de aceptación
 
-- [ ] `npm run build`, `npm run lint` y `npx tsc --noEmit` terminan sin errores.
+> Verificación del 2026-12-20. Marcados solo los comprobados: en el navegador, con `curl` contra los Route Handlers, con SQL en transacciones revertidas (RLS y trigger) y con el login real de Google y GitHub (perfil `JUANMANUEL` con las dos identidades enlazadas). El flujo de email y contraseña queda pendiente de cambiar las plantillas de correo en el dashboard.
+
+- [x] `npm run build`, `npm run lint` y `npx tsc --noEmit` terminan sin errores.
 - [ ] Registrarse con email, contraseña de 8+ caracteres y alias libre muestra «REVISA TU CORREO» y no inicia sesión.
 - [ ] El correo de confirmación lleva a `/auth/confirm`, inicia sesión y redirige a `/` con el alias visible en el nav.
 - [ ] Registrarse con un alias ya usado muestra el error de alias ocupado y no crea usuario en `auth.users`.
 - [ ] Un alias con minúsculas (`kai_01`) se guarda como `KAI_01`.
-- [ ] Un alias con caracteres fuera de `[A-Z0-9_]` o de más de 10 caracteres muestra error de validación sin llamar a Supabase.
-- [ ] Una contraseña de 7 caracteres muestra error de validación.
+- [x] Un alias con caracteres fuera de `[A-Z0-9_]` o de más de 10 caracteres muestra error de validación sin llamar a Supabase.
+- [x] Una contraseña de 7 caracteres muestra error de validación.
 - [ ] Entrar con email y contraseña correctos lleva a `/` con el alias en el nav.
-- [ ] Entrar con contraseña incorrecta muestra «EMAIL O CONTRASEÑA INCORRECTOS».
+- [x] Entrar con contraseña incorrecta muestra «EMAIL O CONTRASEÑA INCORRECTOS».
 - [ ] Entrar con una cuenta sin confirmar muestra el aviso de confirmar el correo.
 - [ ] Recargar la página mantiene la sesión.
 - [ ] Pulsar el alias en el nav cierra la sesión; al recargar sigue cerrada.
 - [ ] «¿Olvidaste tu contraseña?» envía el correo; su enlace abre `/acceso/nueva-clave`; la nueva contraseña permite entrar y la antigua ya no.
-- [ ] `/acceso/nueva-clave` sin sesión de recuperación muestra «ENLACE CADUCADO».
-- [ ] Un enlace de correo manipulado o caducado redirige a `/acceso?error=enlace` y muestra un aviso.
-- [ ] `/auth/confirm?…&next=//evil.com` no redirige fuera del sitio.
+- [x] `/acceso/nueva-clave` sin sesión de recuperación muestra «ENLACE CADUCADO».
+- [x] Un enlace de correo manipulado o caducado redirige a `/acceso?error=enlace` y muestra un aviso.
+- [x] `/auth/confirm?…&next=//evil.com` no redirige fuera del sitio.
 - [ ] Con sesión, al terminar una partida no hay campo de nombre; la fila nueva en `scores` lleva el alias y el `user_id` del usuario.
 - [ ] Como invitado, guardar con un nombre libre funciona y la fila lleva `user_id` nulo.
 - [ ] Como invitado, guardar con un alias registrado muestra el aviso y no inserta fila.
-- [ ] Un insert directo con la publishable key (rol `anon`) con un alias registrado o con `user_id` no nulo es rechazado por RLS.
+- [x] Un insert directo con la publishable key (rol `anon`) con un alias registrado o con `user_id` no nulo es rechazado por RLS.
 - [ ] «JUGAR COMO INVITADO» lleva a `/` sin sesión.
-- [ ] `/acceso` no muestra botones de Google ni GitHub.
-- [ ] Tras cargar la app, `localStorage` no contiene `av_user`.
-- [ ] `get_advisors` (security) no devuelve avisos nuevos sobre `profiles`, `scores` ni el trigger.
-- [ ] `/acceso` y `/acceso/nueva-clave` se ven bien a 360 px de ancho.
+- [ ] ~~`/acceso` no muestra botones de Google ni GitHub.~~ (sustituido por los criterios de OAuth)
+- [x] `/acceso` muestra los botones GOOGLE y GITHUB en las vistas de iniciar sesión y crear cuenta.
+- [x] Pulsar GOOGLE o GITHUB lleva a la pantalla del proveedor; al aceptar vuelve a `/` con sesión y un alias en el nav.
+- [x] La primera entrada por OAuth crea una fila en `profiles` con un alias válido (`^[A-Z0-9_]{1,10}$`), único aunque el nombre ya esté ocupado.
+- [ ] Una partida guardada tras entrar con OAuth lleva ese alias y el `user_id`.
+- [x] `/auth/callback` sin `code` o con un `code` inválido redirige a `/acceso?error=oauth` y muestra el aviso.
+- [x] `/auth/callback?…&next=//evil.com` no redirige fuera del sitio.
+- [x] El registro con email sigue rechazando un alias ocupado (el trigger no le genera otro).
+- [x] Tras cargar la app, `localStorage` no contiene `av_user`.
+- [x] `get_advisors` (security) no devuelve avisos nuevos sobre `profiles`, `scores` ni el trigger.
+- [x] `/acceso` y `/acceso/nueva-clave` se ven bien a 360 px de ancho.
 
 ---
 
 ## Decisiones
 
 - **Sí:** email y contraseña. Es el método base de Supabase y no necesita apps externas.
-- **No:** OAuth en esta spec. Requiere configurar Google y GitHub; va en su propia spec.
+- ~~**No:** OAuth en esta spec.~~ **Sí (ampliación 2026-12-20):** OAuth con Google y GitHub. Los proveedores ya están configurados en el dashboard.
+- **Sí:** alias automático para cuentas OAuth generado en el trigger. Mantiene el registro atómico y sin políticas de escritura en `profiles`. Pedir el alias tras el primer login exigiría una pantalla y una política de insert propias.
+- **Sí:** iniciar OAuth desde una Server Action con el cliente de servidor. El `code_verifier` de PKCE queda en cookie y `/auth/callback` lo usa en el servidor.
 - **No:** magic link. El usuario eligió contraseña.
 - **Sí:** tabla `profiles` con alias único. Garantiza que nadie más firme con tu nombre en el leaderboard.
 - **No:** alias en `user_metadata`. No garantiza unicidad y el usuario puede editarlo desde el cliente.
@@ -215,7 +266,7 @@ Plantillas de correo de Supabase (se cambian en el dashboard):
 - **Sí:** Server Actions y `proxy.ts`. Validación en servidor y cookie de sesión refrescada.
 - **Sí:** el `SessionProvider` carga el usuario en el cliente al montar, no en el layout raíz. Con `cacheComponents`, leer cookies en `app/layout.tsx` haría dinámicas todas las páginas. El nav muestra «Iniciar Sesión» un instante antes de hidratar, igual que hoy.
 - **No:** rutas protegidas. Ninguna pantalla actual lo necesita.
-- **Sí:** quitar Google y GitHub del formulario. Botones sin función confunden.
+- ~~**Sí:** quitar Google y GitHub del formulario.~~ **Sí:** botones de Google y GitHub con OAuth real.
 - **Sí:** mantener «JUGAR COMO INVITADO».
 - **Sí:** borrar `av_user` sin migrarlo. Era un nombre sin cuenta; no hay nada que conservar.
 
@@ -232,12 +283,13 @@ Plantillas de correo de Supabase (se cambian en el dashboard):
 | Enumeración de emails en «recuperar contraseña».                                                 | `requestPasswordReset` responde siempre `check_email`, exista o no la cuenta.                                                             |
 | Un usuario autenticado inserta con otro alias saltándose la Server Action.                       | La política `authenticated` exige `player_name` igual a su alias y `user_id = auth.uid()`.                                                |
 | `proxy.ts` añade latencia a cada petición.                                                       | El `matcher` excluye estáticos, imágenes y assets de juegos.                                                                              |
+| El alias generado para OAuth no gusta al usuario (p. ej. `JUGADOR3`).                            | Cambiar el alias va en la spec de perfil. El generador prioriza el usuario de GitHub y el nombre de Google.                               |
+| El callback de OAuth no está en Redirect URLs y Supabase redirige a la Site URL sin sesión.      | `http://localhost:3000/**` cubre `/auth/callback`. Está en la checklist del paso 2.                                                       |
 
 ---
 
 ## Lo que **no** entra en esta spec
 
-- OAuth con Google o GitHub.
 - Magic link y acceso con alias.
 - Página de perfil: cambiar alias o email, borrar cuenta.
 - Rutas protegidas y `?next=` tras el login.
