@@ -1,5 +1,7 @@
 "use server";
 
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthActionState =
@@ -200,4 +202,46 @@ export async function updatePassword(
   }
 
   return { status: "ok" };
+}
+
+const OAUTH_PROVIDERS = ["google", "github"] as const;
+type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
+
+function isOAuthProvider(value: unknown): value is OAuthProvider {
+  return OAUTH_PROVIDERS.includes(value as OAuthProvider);
+}
+
+/** Origen del sitio para la URL de vuelta de OAuth. */
+async function siteOrigin(): Promise<string> {
+  const h = await headers();
+  const origin = h.get("origin");
+  if (origin) return origin;
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+/**
+ * Inicia el acceso con Google o GitHub. Con el cliente de servidor, el
+ * code_verifier de PKCE queda en una cookie que /auth/callback usa después.
+ */
+export async function signInWithProvider(formData: FormData): Promise<void> {
+  const provider = formData.get("provider");
+  if (!isOAuthProvider(provider)) redirect("/acceso?error=oauth");
+
+  let url: string | null = null;
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: `${await siteOrigin()}/auth/callback` },
+    });
+    if (error) console.error("[auth] signInWithOAuth falló:", error.code, error.message);
+    url = data.url;
+  } catch (err) {
+    console.error("[auth] signInWithOAuth lanzó una excepción:", err);
+  }
+
+  // redirect() lanza una excepción propia: fuera del try.
+  redirect(url ?? "/acceso?error=oauth");
 }

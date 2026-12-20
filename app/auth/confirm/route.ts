@@ -5,18 +5,10 @@
 
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNext } from "@/lib/auth/safe-next";
 import { createClient } from "@/lib/supabase/server";
 
 const ALLOWED_TYPES: EmailOtpType[] = ["email", "signup", "recovery"];
-
-// Solo rutas relativas del propio sitio: «/x» sí; «//evil.com», «/\evil.com» o
-// «https://…» no (evita la redirección abierta).
-function safeNext(next: string | null): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) {
-    return "/";
-  }
-  return next;
-}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
