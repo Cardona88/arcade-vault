@@ -14,7 +14,8 @@ export function AuthForm() {
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    login({ name: (username || "PLAYER1").toUpperCase().slice(0, 10) });
+    // Temporal hasta reescribir el formulario con Supabase Auth (paso 9).
+    login({ id: "local", name: (username || "PLAYER1").toUpperCase().slice(0, 10), email });
     router.push("/");
   };
 
@@ -43,18 +44,10 @@ export function AuthForm() {
         </div>
 
         <div className="auth-tabs">
-          <button
-            type="button"
-            className={tab === "in" ? "on" : ""}
-            onClick={() => setTab("in")}
-          >
+          <button type="button" className={tab === "in" ? "on" : ""} onClick={() => setTab("in")}>
             INICIAR SESIÓN
           </button>
-          <button
-            type="button"
-            className={tab === "up" ? "on" : ""}
-            onClick={() => setTab("up")}
-          >
+          <button type="button" className={tab === "up" ? "on" : ""} onClick={() => setTab("up")}>
             CREAR CUENTA
           </button>
         </div>
@@ -92,11 +85,7 @@ export function AuthForm() {
             />
           </div>
 
-          <button
-            className="btn lg"
-            type="submit"
-            style={{ width: "100%", marginTop: 8 }}
-          >
+          <button className="btn lg" type="submit" style={{ width: "100%", marginTop: 8 }}>
             {tab === "in" ? "ENTRAR AL VAULT" : "CREAR Y JUGAR"}
           </button>
         </form>

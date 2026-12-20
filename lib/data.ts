@@ -26,7 +26,9 @@ export interface ScoreRow {
 }
 
 export interface SessionUser {
-  name: string; // mayúsculas, máx. 10 caracteres
+  id: string; // auth.users.id
+  name: string; // profiles.alias: mayúsculas, máx. 10 caracteres
+  email: string;
 }
 
 export const GAMES: Game[] = [

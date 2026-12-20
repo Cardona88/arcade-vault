@@ -18,6 +18,7 @@ export type Database = {
           id: string;
           title: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id: string;
@@ -30,6 +31,25 @@ export type Database = {
         };
         Relationships: [];
       };
+      profiles: {
+        Row: {
+          alias: string;
+          created_at: string;
+          id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          alias: string;
+          created_at?: string;
+          id: string;
+        };
+        Update: {
+          alias?: string;
+          created_at?: string;
+          id?: string;
+        };
+        Relationships: [];
+      };
       scores: {
         Row: {
           created_at: string;
@@ -37,13 +57,16 @@ export type Database = {
           id: number;
           player_name: string;
           score: number;
+          user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           game_id: string;
           id?: never;
           player_name: string;
           score: number;
+          user_id?: string | null;
         };
         Update: {
           created_at?: string;
@@ -51,6 +74,7 @@ export type Database = {
           id?: never;
           player_name?: string;
           score?: number;
+          user_id?: string | null;
         };
         Relationships: [
           {
@@ -71,6 +95,7 @@ export type Database = {
           player_name: string | null;
           score: number | null;
         };
+        ComputedFields: never;
         Relationships: [
           {
             foreignKeyName: "scores_game_id_fkey";
