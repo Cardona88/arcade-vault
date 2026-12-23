@@ -2137,14 +2137,13 @@ a.btn {
   top: 0;
   width: 50%;
   height: calc(var(--px) * 5);
-  background:
-    linear-gradient(
-      to bottom right,
-      transparent calc(50% - var(--px) / 2),
-      var(--green) calc(50% - var(--px) / 2),
-      var(--green) calc(50% + var(--px) / 2),
-      transparent calc(50% + var(--px) / 2)
-    );
+  background: linear-gradient(
+    to bottom right,
+    transparent calc(50% - var(--px) / 2),
+    var(--green) calc(50% - var(--px) / 2),
+    var(--green) calc(50% + var(--px) / 2),
+    transparent calc(50% + var(--px) / 2)
+  );
 }
 .auth-mail-icon::before {
   left: 0;
@@ -3705,4 +3704,138 @@ a.mini-card {
 a.lb-link {
   display: inline-block;
   text-decoration: none;
+}
+
+/* ---------- Contador Pokémon (/contador) ---------- */
+.av-counter-page {
+  /* por encima de las capas fijas .av-bg (z 0) y .av-noise (z 1) */
+  position: relative;
+  z-index: 2;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 48px 20px 80px;
+}
+.av-counter-title {
+  font-family: var(--pixel);
+  font-size: clamp(16px, 3vw, 24px);
+  color: var(--yellow);
+  margin: 0 0 32px;
+}
+.av-counter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+}
+.av-counter-screen {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.35) 0 1px, transparent 1px 3px),
+    radial-gradient(circle at 50% 45%, #1b2a3a, var(--bg-2) 70%);
+  border: 2px solid var(--cyan);
+  box-shadow:
+    0 0 24px rgba(0, 245, 255, 0.25),
+    inset 0 0 40px rgba(0, 0, 0, 0.6);
+  padding: 24px;
+}
+.av-counter-sprite {
+  width: 80%;
+  height: auto;
+  image-rendering: pixelated;
+  animation: av-counter-pop 180ms steps(3);
+}
+@keyframes av-counter-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+.av-counter-empty {
+  font-family: var(--mono);
+  color: var(--ink-dim);
+  text-align: center;
+  max-width: 22ch;
+}
+.av-counter-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+}
+.av-counter-value {
+  font-family: var(--pixel);
+  font-size: clamp(48px, 9vw, 88px);
+  line-height: 1;
+  color: var(--magenta);
+  text-shadow: 0 0 18px rgba(255, 0, 110, 0.55);
+  font-variant-numeric: tabular-nums;
+}
+.av-counter-btn {
+  font-family: var(--pixel);
+  font-size: 22px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+  color: var(--bg);
+  background: var(--yellow);
+  box-shadow:
+    0 8px 0 #8a8f00,
+    0 0 28px rgba(245, 255, 0, 0.35);
+  transition:
+    transform 60ms,
+    box-shadow 60ms;
+}
+.av-counter-btn:active:not(:disabled) {
+  transform: translateY(6px);
+  box-shadow:
+    0 2px 0 #8a8f00,
+    0 0 18px rgba(245, 255, 0, 0.35);
+}
+.av-counter-btn:disabled {
+  cursor: not-allowed;
+  background: var(--ink-faint);
+  box-shadow: none;
+}
+.av-counter-btn:focus-visible,
+.av-counter-reset:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 4px;
+}
+.av-counter-hint {
+  font-family: var(--mono);
+  color: var(--ink-dim);
+  margin: 0;
+  max-width: 36ch;
+}
+.av-counter-reset {
+  font-family: var(--mono);
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.av-counter-reset:hover {
+  border-color: var(--cyan);
+}
+@media (max-width: 640px) {
+  .av-counter {
+    grid-template-columns: 1fr;
+  }
+  .av-counter-panel {
+    align-items: center;
+    text-align: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .av-counter-sprite {
+    animation: none;
+  }
+  .av-counter-btn {
+    transition: none;
+  }
 }
