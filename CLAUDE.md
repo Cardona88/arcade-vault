@@ -65,6 +65,13 @@ Definiciones en `.claude/agents/<nombre>.md` (léelas para el detalle). Los que 
 
 ### Supabase
 
+**Regla: todo cambio en la base de datos de desarrollo se hace con una migración.** Así se puede repetir después en producción.
+
+- Cualquier cambio de esquema o de datos de referencia (tablas, columnas, índices, restricciones, RLS y políticas, funciones, triggers, vistas, grants, filas de `games`) se escribe como migración. Nunca con `execute_sql` ni a mano en el dashboard. `execute_sql` queda solo para consultas de lectura y comprobaciones.
+- Flujo: (1) crear `supabase/migrations/<timestamp>_<nombre>.sql` en el repo; (2) aplicarla en dev con el MCP `apply_migration` usando el mismo nombre y el mismo SQL; (3) comprobar con `list_migrations` que la versión de dev coincide con el archivo (si no, renombrar el archivo a la versión que asignó Supabase); (4) regenerar `lib/supabase/database.types.ts`; (5) crear `supabase/prod/NNN_<nombre>.sql` (mismo SQL en `begin; … commit;` + `insert` de la versión en `supabase_migrations.schema_migrations`) y actualizar `verificacion.sql` y `docs/produccion-supabase.md` si hace falta; (6) revisar `get_advisors` (security y performance).
+- Las migraciones ya aplicadas no se editan: cualquier corrección va en una migración nueva.
+- Si algo se cambió en dev sin migración, se recoge enseguida en una migración para que el repo y dev no diverjan.
+
 - `lib/supabase/env.ts` valida `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 - `lib/supabase/server.ts` (`createClient` async, con cookies; uno nuevo por petición) y `lib/supabase/client.ts` (navegador). Ambos tipados con `Database`.
 - `lib/supabase/database.types.ts` — tipos generados. Regenerarlos tras cada migración (MCP de Supabase `generate_typescript_types`).
